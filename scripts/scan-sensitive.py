@@ -63,7 +63,8 @@ if args.staged:
         cursor += int(length) + 1
         files.append((file, payload))
 else:
-    candidates = [file for file in root.rglob('*') if file.is_file() and not any(part in {'.git', '.local', 'node_modules', '__pycache__', 'output'} for part in file.relative_to(root).parts) and not file.is_relative_to(root / 'tools/wechat-skill-distill')]
+    names = subprocess.check_output(['git', '-C', str(root), 'ls-files', '--cached', '--others', '--exclude-standard', '-z']).decode('utf-8').split('\0')
+    candidates = [root / name for name in names if name and (root / name).is_file() and not (root / name).is_symlink() and not (root / name).is_relative_to(root / 'tools/wechat-skill-distill')]
     files = [(file, file.read_bytes()) for file in candidates]
 issues = []
 text_files = 0
@@ -71,7 +72,7 @@ size = 0
 for file, payload in files:
     relative = file.relative_to(root).as_posix()
     size += len(payload)
-    if any(part in {'.local', 'node_modules', 'state', 'state-main', 'exports'} for part in file.relative_to(root).parts) or file.suffix.lower() in {'.7z','.zip','.rar','.exe','.dll','.node','.db','.sqlite','.wav','.mp3','.m4a','.onnx'}:
+    if file.relative_to(root).parts[0] in {'runtime', 'backups', 'data', '.playwright-cli'} or any(part in {'.local', 'node_modules', 'state', 'state-main', 'exports'} for part in file.relative_to(root).parts) or file.suffix.lower() in {'.7z','.zip','.rar','.exe','.dll','.node','.db','.sqlite','.wav','.mp3','.m4a','.onnx'}:
         issues.append({'file': relative, 'kind': 'forbidden-runtime-or-data-file'})
     try: text = payload.decode('utf-8-sig').replace('\r\n', '\n')
     except (UnicodeError, OSError): continue

@@ -1853,6 +1853,9 @@ SENSEVOICE_MODEL_SHA256 = "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907b
 
 def _persistent_app_data_dir() -> Path:
     """长期数据放在用户应用数据目录，不混进导出文件夹。"""
+    override = os.environ.get("WECHAT_EXPORT_APPDATA_DIR", "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
     local_appdata = os.environ.get("LOCALAPPDATA")
     if local_appdata:
         return Path(local_appdata) / "WeChat-Chat-Export-for-LLM"

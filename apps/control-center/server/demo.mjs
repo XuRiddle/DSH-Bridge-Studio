@@ -1,5 +1,6 @@
 import { redact, revision } from './config-store.mjs';
 import { SERVICE_IDS } from './integrations.mjs';
+import { CHAT_TOOL_IDS } from './chat-tools.mjs';
 
 export class DemoIntegrations {
   constructor() {
@@ -23,6 +24,7 @@ export class DemoIntegrations {
   async snapshot() {
     const names = ['DeepSeek Harness', 'SnowLuma', 'QQ 大号代聊', 'QQ 小号助手', '微信个人号代聊'];
     return { demo: true, localOnly: true, dshUrl: 'http://127.0.0.1:3080', snowUrl: 'http://127.0.0.1:5099', snowAuthenticated: this.authenticated,
+      tools: CHAT_TOOL_IDS.map(id => ({ id, name: id, state: this.running.has(id) ? 'running' : 'stopped' })),
       wechatReady: { ready: true, detail: '演示账号已配置' }, events: this.events, jobs: [...this.jobs.values()], generatedAt: new Date().toISOString(),
       services: SERVICE_IDS.map((id, index) => ({ id, name: names[index], description: ['桥接共用基础服务', 'QQ 接入与 OneBot 网关', '本人 QQ 的白名单好友', '管理员独立助手', '指定好友与群聊'][index], state: this.running.has(id) ? 'running' : 'stopped', detail: this.running.has(id) ? '离线模拟运行中' : '尚未启动', canStop: id !== 'dsh', canStart: true, pids: this.running.has(id) ? [1000 + index] : [], url: id === 'snowluma' ? 'http://127.0.0.1:5099' : null })) };
   }
@@ -30,6 +32,10 @@ export class DemoIntegrations {
   async saveConfig(id, body) { const old = await this.config(id); if (old.revision !== body.revision) throw Object.assign(new Error('配置已变化，请重新读取。'), { status: 409 }); this.documents[id] = body.value; this.event('演示：保存 ' + id); return { ...(await this.config(id)), saved: true, applied: false, detail: '演示配置已保存；没有修改真实文件。' }; }
   operate(action, ids) { const id = String(Date.now()), job = { id, label: action === 'start' ? '一键启动' : '停止桥接', state: 'done', detail: '离线演示操作完成', results: ids.map(id => ({ id, ok: true })) }; for (const service of ids) { if (action === 'stop' && service !== 'dsh') this.running.delete(service); else if (action !== 'stop') this.running.add(service); } this.jobs.set(id, job); this.event(`演示：${action} ${ids.join('、')}`); return job; }
   async roleState() { return { current: { role: this.role, mode: this.roleMode }, roles: ['本人风格', '小鲸鱼'], stateDirectory: 'D:/Demo/state' }; }
+  operateTools(action, ids) {
+    if (!['start', 'stop'].includes(action) || !Array.isArray(ids) || !ids.length || ids.some(id => !CHAT_TOOL_IDS.includes(id))) throw new Error('聊天工具操作无效。');
+    return this.operate(action, ids);
+  }
   async setRole(id, body) { this.role = body.role; this.roleMode = body.mode || this.roleMode; return { ok: true }; }
   async roleDocument(name) { return { name, text: this.roleText, revision: revision(this.roleText) }; }
   async saveRoleDocument(name, body) { this.roleText = body.text; return { name, detail: '演示人物卡已保存。', revision: revision(this.roleText) }; }

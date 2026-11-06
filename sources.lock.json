@@ -48,7 +48,25 @@
       "url": "https://github.com/SnowLuma/SnowLuma",
       "version": "2.0.2",
       "license": "Source-Available Non-Commercial / native EULA",
-      "kind": "existing-local-installation-only"
+      "kind": "existing-local-installation-only",
+      "runtimeDirectory": "runtime/qq/SnowLuma-v2.0.2-win-x64"
+    },
+    {
+      "name": "QQChatExporter",
+      "directory": "runtime/qq-chat-exporter",
+      "url": "https://github.com/shuakami/qq-chat-exporter",
+      "version": "6.3.2",
+      "license": "GPL-3.0",
+      "kind": "local-runtime-only",
+      "localAdapters": ["standalone-viewer-from-same-release", "refuse-port-owner-termination"]
+    },
+    {
+      "name": "NapCatQQ",
+      "directory": "runtime/qq-chat-exporter",
+      "url": "https://github.com/NapNeko/NapCatQQ",
+      "version": "4.18.28",
+      "license": "Limited Redistribution License for NapCat",
+      "kind": "local-runtime-only"
     }
   ]
 }

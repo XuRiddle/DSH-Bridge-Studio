@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { ConfigStore, readDocument, redact, restoreSecrets, revision } from './config-store.mjs';
 import { WindowsPlatform } from './platform.mjs';
+import { ChatTools, CHAT_TOOL_IDS } from './chat-tools.mjs';
 
 export const SERVICE_IDS = ['dsh', 'snowluma', 'qq-main', 'qq-small', 'wechat-personal'];
 const CHAT_DISABLED_TOOLS = ['tool-plugin-manager', 'tool-working-directory', 'tool-bash', 'tool-pwsh', 'tool-jobs', 'tool-fs', 'tool-fs-search', 'tool-skill', 'tool-subagent-control', 'tool-subagent-list-agents', 'tool-subagent', 'tool-subagent-fork', 'tool-workflow', 'tool-result-pruner', 'tool-todo', 'tool-goal', 'tool-web', 'mcp-resources'];
@@ -14,7 +15,14 @@ export function createLayout(appRoot, overrides = {}) {
   const qqRoot = overrides.qqRoot ?? installed.qqRoot ?? path.resolve(appRoot, '..');
   const wechatRoot = overrides.wechatRoot ?? installed.wechatRoot ?? path.resolve(qqRoot, '..', 'DSH-WeChat');
   const dshRoot = overrides.dshRoot ?? installed.dshRoot ?? path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'DeepSeek Harness');
-  return { appRoot, qqRoot, wechatRoot, dshRoot,
+  const studioRoot = overrides.studioRoot ?? installed.studioRoot ?? path.resolve(appRoot, '../..');
+  const qceRoot = overrides.qceRoot ?? installed.qceRoot ?? path.join(studioRoot, 'runtime/qq-chat-exporter');
+  return { appRoot, qqRoot, wechatRoot, dshRoot, studioRoot, qceRoot,
+    wechatMediaRoot: installed.wechatMediaRoot ?? path.join(studioRoot, 'runtime/wechat-media'),
+    qceViewerEntry: path.join(qceRoot, 'qce-standalone.mjs'), qceExe: path.join(qceRoot, 'qce-server.exe'),
+    qceLauncher: path.join(qceRoot, 'napimain.exe'),
+    qceHostRecord: path.join(studioRoot, '.local/qce-host.json'),
+    controlEntry: path.join(appRoot, 'server/index.mjs'), processingEntry: path.join(studioRoot, 'scripts/record-processing.py'),
     node: path.join(wechatRoot, 'runtime/node/node.exe'), python: path.join(wechatRoot, 'runtime/venv-bot/Scripts/python.exe'),
     dshExe: path.join(dshRoot, 'DeepSeek Harness.exe'), snowRoot: path.join(qqRoot, 'SnowLuma-v2.0.2-win-x64'),
     snowEntry: path.join(qqRoot, 'SnowLuma-v2.0.2-win-x64/index.mjs'),
@@ -30,6 +38,7 @@ const safeRole = name => typeof name === 'string' && name.length > 0 && name.len
 export class Integrations {
   constructor(layout, { platform, fetcher = fetch } = {}) {
     this.layout = layout; this.platform = platform ?? new WindowsPlatform(layout); this.fetcher = fetcher;
+    this.chatTools = new ChatTools(layout, this.platform, fetcher);
     this.store = new ConfigStore({ backups: path.join(layout.appRoot, 'data/backups'), aclScript: path.join(layout.appRoot, 'server/copy-acl.ps1') });
     this.events = []; this.jobs = new Map(); this.operations = new Map(); this.owned = new Map();
     this.snowToken = null; this.snowTokenBase = null; this.dsh = null; this.dshChecked = 0; this.healthCache = null; this.healthAt = 0;
@@ -280,7 +289,7 @@ export class Integrations {
       if (id === 'wechat-personal') { detail = pids.length ? '代聊进程已启动；登录和收发状态请查看程序日志' : ready.detail; if (!pids.length && !ready.ready) state = 'needs-config'; if (pids.some(item => item.created * 1000 < (ready.installedAt || 0) - 1000)) { state = 'starting'; detail = '运行进程早于权限更新，请先停止后重新启动。'; } url = pids.length ? 'http://127.0.0.1:8640' : null; }
       return { id, name: names[id], description: descriptions[id], state, detail, url, pids: pids.map(item => item.pid), operation: this.operations.get(id) ?? null, canStop: id !== 'dsh', canStart: id !== 'wechat-personal' || ready.ready };
     }));
-    this.healthCache = { services, snowAuthenticated: Boolean(this.snowToken && this.snowTokenBase === snowUrl), snowUrl, dshUrl: dsh?.url ?? null,
+    this.healthCache = { services, tools: await this.chatTools.snapshot(processes), snowAuthenticated: Boolean(this.snowToken && this.snowTokenBase === snowUrl), snowUrl, dshUrl: dsh?.url ?? null,
       wechatReady: ready, generatedAt: new Date().toISOString(), localOnly: true, demo: false };
     this.healthAt = Date.now();
     return { ...this.healthCache, jobs: [...this.jobs.values()].slice(-8), events: this.events.slice(-40) };
@@ -349,6 +358,16 @@ export class Integrations {
       }
     });
   }
+  operateTools(action, ids) {
+    if (!['start', 'stop'].includes(action) || !Array.isArray(ids) || !ids.length || ids.some(id => !CHAT_TOOL_IDS.includes(id))) throw new Error('聊天工具操作无效。');
+    return this.job(action === 'start' ? '启动聊天工具' : '停止聊天工具', async job => {
+      for (const id of [...new Set(ids)]) {
+        job.detail = `${action === 'start' ? '启动' : '停止'} ${id}`;
+        try { job.results.push({ id, ok: true, ...await this.chatTools.operate(action, id) }); }
+        catch (error) { job.results.push({ id, ok: false, error: publicError(error) }); }
+      }
+    });
+  }
   async logs(id) {
     if (id === 'control') return this.events.map(row => `[${row.time}] ${row.message}`).join('\n');
     if (!SERVICE_IDS.includes(id)) throw new Error('未知日志。');
@@ -367,10 +386,20 @@ export class Integrations {
     const l = this.layout;
     if (id === 'wechat-config') return this.platform.start({ exe: path.join(process.env.WINDIR || 'C:\\Windows', 'System32/notepad.exe'), args: [path.join(l.personalRoot, 'config/settings.yaml')], cwd: l.personalRoot, gui: true, log: path.join(l.appRoot, 'data/logs/tools.log') });
     if (id === 'export') {
-      if ((await this.platform.inspect()).some(item => item.role === 'wechat-export')) return { reused: true };
-      return this.platform.start({ exe: path.join(l.wechatRoot, 'runtime/venv-export/Scripts/python.exe'), args: [l.exportEntry], cwd: l.wechatRoot, gui: true, log: path.join(l.appRoot, 'data/logs/export.log') });
+      return this.chatTools.operate('start', 'wechat-export');
     }
-    const folders = { exports: path.join(l.wechatRoot, 'data/exports'), persona: path.join(l.wechatRoot, 'data/persona'), root: l.appRoot };
+    if (['qq-exporter-open', 'qq-viewer-open'].includes(id)) return this.chatTools.open(id.replace('-open', ''));
+    if (['wechat-prompt', 'qq-process'].includes(id)) {
+      if ((await this.platform.inspect(true)).some(p => p.role === 'record-processing')) throw new Error('已有聊天处理窗口正在运行，请先完成或关闭它。');
+      return this.platform.start({ exe: path.join(l.wechatRoot, 'runtime/venv-persona/Scripts/python.exe'), args: ['-B', l.processingEntry, id, l.studioRoot], cwd: l.studioRoot, gui: true, log: path.join(l.appRoot, 'data/logs/processing.log') });
+    }
+    if (id === 'stop-processing') {
+      const targets = (await this.platform.inspect(true)).filter(p => p.role === 'record-processing');
+      const directory = path.join(l.studioRoot, '.local/processing'); await fs.mkdir(directory, { recursive: true });
+      for (const target of targets) await fs.writeFile(path.join(directory, `${target.pid}.stop`), String(Date.now()));
+      return { stopped: true, count: targets.length };
+    }
+    const folders = { exports: path.join(l.wechatRoot, 'data/exports'), persona: path.join(l.wechatRoot, 'data/persona'), 'qq-exports': path.join(l.qceRoot, 'exports'), 'qq-analysis': path.join(l.qqRoot, 'chat-exports/analysis'), root: l.studioRoot };
     if (!folders[id]) throw new Error('未知工具。');
     return this.platform.start({ exe: path.join(process.env.WINDIR || 'C:\\Windows', 'explorer.exe'), args: [folders[id]], cwd: folders[id], gui: true, log: path.join(l.appRoot, 'data/logs/tools.log') });
   }

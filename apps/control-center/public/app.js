@@ -43,10 +43,12 @@ async function refresh(force = false) {
   if (state.loadingStatus) return;
   state.loadingStatus = true;
   try {
+    const previousTools = JSON.stringify({ tools: state.status?.tools, jobs: state.status?.jobs });
     state.status = await api('/api/status' + (force ? '?refresh=1' : ''));
     if (!state.selectionLoaded) { state.selected = new Set(state.status.services.filter(item => item.canStart).map(item => item.id)); state.selectionLoaded = true; }
     document.getElementById('last-updated').textContent = `最近更新 ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`;
     if (state.page === 'overview') overview();
+    if (state.page === 'tools' && (force || previousTools !== JSON.stringify({ tools: state.status.tools, jobs: state.status.jobs }))) toolsPage();
   } catch (error) { if (!state.status) failure(error, 'refresh'); else if (force) toast(error.message, true); }
   finally { state.loadingStatus = false; }
 }
@@ -119,7 +121,13 @@ async function logsPage() {
     + `<section class="panel"><div class="panel-header"><h2>程序输出</h2><select id="log-source" class="toolbar-select"><option value="control">控制台操作记录</option>${(state.status?.services || []).map(item => `<option value="${item.id}" ${id === item.id ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select></div><pre class="log-box">${esc(text.text || '暂时没有日志。')}</pre></section>`;
 }
 function toolsPage() {
-  main.innerHTML = heading('导出与个人 Prompt', '独立打开导出工具，运行数据保留在现有项目目录。') + `<div class="tools-grid"><section class="panel tool-block"><h2>微信聊天导出</h2><p>打开已有 GUI，选择聊天与媒体。当前正在进行的导出不会被一键停止操作关闭。</p><button class="button primary" data-tool="export">打开导出工具 ↗</button></section><section class="panel tool-block"><h2>导出目录</h2><p>查看已有 JSON、文字和媒体文件。这里不会自动分析或修改原始聊天。</p><button class="button" data-tool="exports">打开导出目录 ↗</button></section><section class="panel tool-block"><h2>个人 Prompt</h2><p>查看已生成的草稿。导入角色或自动回复前，先审阅风格和事实边界。</p><button class="button" data-tool="persona">打开 Prompt 目录 ↗</button></section></div><div class="notice">语音解码器、SenseVoice 模型和正在使用的导出文件保持在原位置，本控制台不执行迁移。</div>`;
+  const tool = id => state.status?.tools?.find(item => item.id === id);
+  const card = (id, title, description, open) => `<section class="panel tool-block"><div class="panel-header"><h2>${title}</h2>${badge(tool(id) || { state: 'stopped' })}</div><p>${description}</p><div class="action-row"><button class="button primary" data-chat-tool="${id}" data-tool-operation="start">启动</button><button class="button" data-chat-tool="${id}" data-tool-operation="stop">停止</button>${open ? `<button class="button" data-tool="${id}-open">打开网页 ↗</button>` : ''}</div></section>`;
+  main.innerHTML = heading('聊天导出与个人 Prompt', 'QQ、微信的提取与处理工具集中在 Studio 的 runtime 子目录。') + jobsHtml()
+    + `<div class="tools-grid">${card('qq-exporter', 'QQ 实时聊天提取', '通过专用启动器打开 QQ 后读取消息和媒体。若 QQ 已打开，请先自行退出，再启动提取器并登录。', true)}${card('qq-viewer', 'QQ 聊天查看器', '直接浏览已有导出，无需重新登录 QQ；可与实时提取器分别启停。', true)}${card('wechat-export', '微信聊天导出', '打开图形工具选择聊天和媒体，使用项目内的语音解码器与本地识别模型。正在导出时会拒绝关闭。', false)}
+    <section class="panel tool-block"><h2>QQ 聊天处理</h2><p>从此前整理的 QQ 记录生成一份新的本人表达分析；结果需要本人审阅。</p><div class="action-row"><button class="button primary" data-tool="qq-process">生成分析</button><button class="button" data-tool="qq-analysis">查看分析目录 ↗</button><button class="button" data-tool="qq-exports">查看新导出 ↗</button></div></section>
+    <section class="panel tool-block"><h2>微信个人 Prompt</h2><p>选择一份带本人身份标记的聊天 JSON，在本地生成新草稿，保留原始记录。</p><div class="action-row"><button class="button primary" data-tool="wechat-prompt">选择文件并生成</button><button class="button" data-tool="persona">查看 Prompt 目录 ↗</button><button class="button" data-tool="exports">查看微信导出 ↗</button></div></section></div>
+    <div class="notice">总览的一键停止只关闭桥接服务。聊天导出工具在此页独立启停；关闭 QQ 提取插件后，QQ 客户端会保留。所有聊天文件、凭据、模型与运行备份仅存本机。</div>`;
 }
 async function renderPage(loading = true) {
   try {
@@ -188,6 +196,11 @@ document.addEventListener('click', async event => {
     if (target.dataset.nav) return await navigate(target.dataset.nav);
     if (target.dataset.tab) { state.tab = target.dataset.tab; return await renderPage(); }
     if (target.dataset.tool) { await api('/api/tools', { method: 'POST', body: { id: target.dataset.tool } }); return toast('已打开本机工具'); }
+    if (target.dataset.chatTool) {
+      if (target.dataset.toolOperation === 'stop' && !confirm('确认停止这个聊天工具？QQ 实时提取请先等待当前导出完成。')) return;
+      const job = await api('/api/chat-tools', { method: 'POST', body: { action: target.dataset.toolOperation, ids: [target.dataset.chatTool] } });
+      state.status.jobs ||= []; state.status.jobs.push(job); toast('操作已提交，请查看任务结果'); setTimeout(() => refresh(true), 500); return;
+    }
     if (target.dataset.wechatListen) { const enabled = target.dataset.enabled === 'true'; if (enabled && !confirm('确认让 DSH 自动回复这个会话的新消息？')) return; await api('/api/wechat/session', { method: 'POST', body: { id: target.dataset.wechatListen, action: 'listen', payload: { enabled } } }); toast(enabled ? '已开启此会话代聊' : '已停止此会话代聊'); return await wechatPage(); }
     if (target.dataset.hook) { if (!confirm(`确认对 PID ${target.dataset.pid} 执行${target.dataset.hook === 'load' ? '加载' : target.dataset.hook === 'unload' ? '卸载' : '刷新'}接入？`)) return; await api('/api/snowluma/hook', { method: 'POST', body: { pid: Number(target.dataset.pid), action: target.dataset.hook } }); return toast('接入操作已提交'); }
     const action = target.dataset.action;

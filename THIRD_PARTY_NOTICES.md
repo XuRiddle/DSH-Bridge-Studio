@@ -5,6 +5,8 @@
 - 微信个人号桥接：保留 plugins/wechat-personal/LICENSE。
 - 聊天导出工具：保留 tools/wechat-chat-export/LICENSE 与 THIRD_PARTY_NOTICES.md（包含语音解码与识别组件说明）。
 - wechat-skill-distill：未找到明确项目许可证，仅以固定提交 Git 子模块引用，不替其声明许可。
-- SnowLuma：只连接用户已有本机安装；不包含官方发行包、原生模块、安装压缩包，不提供绕过授权或自动部署其专有组件的功能。
+- SnowLuma：本机沿用用户已有安装并迁入被 Git 忽略的 runtime/qq；Git 源码不携带官方发行包、原生模块或安装压缩包，不自动下载其专有组件。
+- QQChatExporter：本机使用 shuakami/qq-chat-exporter v6.3.2 的既有发行文件（GPL-3.0）。框架与查看器共用同一份 Rust 程序和静态网页；运行文件仅保留在 runtime/qq-chat-exporter。移除了内部桥接在端口冲突时结束其他进程的行为，适配过程与原文件备份记录在 scripts/install-runtime-adapters.py 及本机迁移清单中。
+- NapCatQQ：QCE Framework 自带的 v4.18.28 组件适用独立的 Limited Redistribution License，不能沿用 QCE 的 GPL 声明。许可原文与来源保存在 runtime/qq-chat-exporter/licenses，不将其二进制或修改后的组件公开发布。
 
 自有代码位于 apps/control-center、scripts 及其中自有运行适配；上游目录仍保留原权利声明。sources.lock.json 记录版本来源。

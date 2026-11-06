@@ -28,3 +28,9 @@ plugins/qq-bridge/scripts/privacy-rules.json
 **/*.mp3
 **/*.m4a
 **/*.silk
+
+/runtime/
+
+/backups/
+/data/
+.playwright-cli/

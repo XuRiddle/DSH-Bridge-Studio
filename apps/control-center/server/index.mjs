@@ -52,6 +52,7 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
         if (!['start', 'stop', 'restart'].includes(body.action) || !Array.isArray(body.ids) || !body.ids.length || body.ids.length > 10 || body.ids.some(id => !SERVICE_IDS.includes(id))) throw new Error('启停请求无效。');
         return send(202, manager.operate(body.action, [...new Set(body.ids)]));
       }
+      if (request.method === 'POST' && url.pathname === '/api/chat-tools') return send(202, manager.operateTools(body.action, body.ids));
       if ((match = /^\/api\/config\/([a-z-]+)$/.exec(url.pathname))) {
         if (request.method === 'GET') return send(200, await manager.config(match[1]));
         if (request.method === 'PUT') return send(200, await manager.saveConfig(match[1], body));
