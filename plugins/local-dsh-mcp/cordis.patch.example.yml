@@ -1,0 +1,3 @@
+# Generate a local cordis.patch.yml with scripts/generate-mcp-config.mjs.
+# It contains machine-specific paths and is not tracked.
+# Namespaces: snowluma / snowluma-host / web-search-safe

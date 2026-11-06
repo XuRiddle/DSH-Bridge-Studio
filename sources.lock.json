@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "name": "dsh-im",
+      "directory": "plugins/dsh-im",
+      "url": "https://github.com/xmanrui/dsh-im.git",
+      "commit": "3a0a9871137da94c646547865e999043a2a2c44d",
+      "license": "MIT",
+      "kind": "source-snapshot"
+    },
+    {
+      "name": "dsh-wechat-bot",
+      "directory": "plugins/wechat-personal",
+      "url": "https://github.com/huaqian695-sudo/dsh-wechat-bot.git",
+      "commit": "42d672ea8aa49925637973fe11194f768bc92af6",
+      "license": "MIT",
+      "kind": "source-snapshot"
+    },
+    {
+      "name": "wechat-chat-export",
+      "directory": "tools/wechat-chat-export",
+      "url": "https://github.com/zhuzhangxue/wechat-chat-export.git",
+      "commit": "2c49469a91e2f3b0c73a581e15a8ad2db25b7923",
+      "license": "Apache-2.0",
+      "kind": "source-snapshot"
+    },
+    {
+      "name": "qq-bridge",
+      "directory": "plugins/qq-bridge",
+      "url": "https://github.com/Derpyu520/qq-bridge",
+      "commit": null,
+      "license": "MIT with retained third-party notices",
+      "kind": "local-source-snapshot",
+      "note": "Includes local dual-account changes; no Git commit was available in the live installation."
+    },
+    {
+      "name": "wechat-skill-distill",
+      "directory": "tools/wechat-skill-distill",
+      "url": "https://github.com/xmh1011/wechat-skill-distill",
+      "commit": "bab189cffd8ad0fa95b3d967348b099b52611038",
+      "license": "not-declared",
+      "kind": "git-submodule"
+    },
+    {
+      "name": "SnowLuma",
+      "directory": "integrations/snowluma",
+      "url": "https://github.com/SnowLuma/SnowLuma",
+      "version": "2.0.2",
+      "license": "Source-Available Non-Commercial / native EULA",
+      "kind": "existing-local-installation-only"
+    }
+  ]
+}

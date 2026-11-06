@@ -1,0 +1,11 @@
+{
+  "name": "dsh-bridge-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Private Windows workspace for DSH, QQ and WeChat bridge orchestration",
+  "scripts": {
+    "test": "npm --prefix apps/control-center test",
+    "start": "npm --prefix apps/control-center start",
+    "check": "npm --prefix apps/control-center run check"
+  }
+}

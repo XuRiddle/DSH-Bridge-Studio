@@ -1,0 +1,23 @@
+webui:
+  enabled: true
+  host: 127.0.0.1
+  port: 8640
+wechat:
+  master_chat: ''
+  group_chats: []
+  self_nick: ''
+  self_nick_aliases: []
+  ignore_self: true
+  bot_account: ''
+llm:
+  dsh_node: ${DSH_NODE:node}
+  dsh_bin: ${DSH_BIN:}
+  work_dir: ${DSH_WORK_DIR:}
+  api_key_file: ${WECHAT_API_KEY_FILE:}
+  api_key_field: WECHAT_API_KEY
+  api_url: https://api.deepseek.com/v1/chat/completions
+  api_model: deepseek-chat
+  group_default: harness
+behavior:
+  group_active_speak: false
+  ack_message: ''

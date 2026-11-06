@@ -1,0 +1,6 @@
+{
+  "plugins/dsh-im/test/outbound-artifact.test.mjs": {
+    "sha256": "81fa64a5843eeaf9329427f36a625ae8a86fe9997059933cdf9d8a92ca8f9baf",
+    "reason": "Unmodified upstream test fixture intentionally containing a synthetic token pattern; exact live credential matching is never exempt."
+  }
+}
