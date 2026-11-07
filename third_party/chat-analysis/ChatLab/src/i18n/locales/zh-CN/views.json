@@ -1,0 +1,289 @@
+{
+  "cluster": {
+    "rankingView": "排行视图",
+    "memberView": "成员视图",
+    "matrixView": "矩阵视图",
+    "modelSettings": "模型参数",
+    "lookAhead": "邻居数量",
+    "lookAheadDesc": "每条消息向后看几个发言者",
+    "decaySeconds": "时间衰减（秒）",
+    "decaySecondsDesc": "值越大，远距离消息权重越高",
+    "applySettings": "应用设置",
+    "noData": "暂无数据",
+    "selectMember": "选择成员",
+    "selectMemberHint": "请从左侧选择一个成员",
+    "msgCount": "发言数",
+    "relationCount": "关系数",
+    "relationsByIntimacy": "发言临近度排行",
+    "noRelations": "暂无关系数据",
+    "intimacy": "临近度",
+    "interactionRanking": "互动排行",
+    "score": "临近度",
+    "coOccurrence": "共现",
+    "times": "次",
+    "totalMembers": "群成员",
+    "totalMessages": "消息总数",
+    "involvedMembers": "参与成员",
+    "edgeCount": "关系数"
+  },
+  "message": {
+    "typeDistribution": "消息类型分布",
+    "hourlyDistribution": "小时分布",
+    "weekdayDistribution": "星期分布",
+    "monthlyDistribution": "月份分布",
+    "yearlyDistribution": "年份分布",
+    "timeHeatmap": "时间热力图",
+    "heatmapHint": "展示聊天时间规律",
+    "calendarHeatmap": "消息日历",
+    "calendarHint": "每日消息分布",
+    "calendarTooltipMessages": "消息",
+    "lengthDetailTitle": "短消息分布 (1-25字)",
+    "lengthDetailHint": "逐字统计",
+    "lengthGroupedTitle": "长度区间分布",
+    "lengthGroupedHint": "每5字一组",
+    "noTextMessages": "暂无文字消息",
+    "noData": "暂无数据",
+    "profile": {
+      "avgLengthUnit": "{count} 字/条",
+      "textExpression": "文字表达力",
+      "textExpressionDesc": "最长消息 {count} 字",
+      "mediaRichness": "媒体丰富度",
+      "shortMaster": "短消息达人",
+      "shortMasterDesc": "共 {count} 条 ≤5字",
+      "essayLover": "小作文爱好者",
+      "essayLoverDesc": "≥{threshold}字的消息",
+      "typeDistribution": "消息类型",
+      "heroLine1Prefix": "你们共留下了",
+      "heroLine1Suffix": "条消息"
+    },
+    "typeCard": {
+      "watermark": "类型报告",
+      "nonTextPrefix": "除文字外，发了",
+      "nonTextImage": "图片",
+      "nonTextEmoji": "表情包",
+      "nonTextVoice": "语音",
+      "nonTextVideo": "视频",
+      "nonTextFile": "文件",
+      "nonTextLink": "链接",
+      "unitImage": "张图片",
+      "unitEmoji": "个表情包",
+      "unitVoice": "条语音",
+      "unitVideo": "个视频",
+      "unitFile": "个文件",
+      "unitLink": "个链接"
+    },
+    "timeCard": {
+      "hourlyDistribution": "24h 分布",
+      "watermark": "时间报告",
+      "heroDaysIn": "天里有",
+      "heroDaysActive": "天在聊天",
+      "heroAvgPrefix": "平均每天",
+      "heroAvgSuffix": "条消息",
+      "personalityNightOwl": "夜猫子",
+      "personalityEarlyBird": "早起鸟",
+      "personalityLunchChat": "午间闲聊",
+      "personalityEveningChat": "晚间活跃",
+      "personalityDaytime": "白天活跃",
+      "personalityEveryday": "全勤达人",
+      "personalityWeekend": "周末活跃",
+      "personalityWeekday": "工作日活跃",
+      "peakRecord": "巅峰记录",
+      "peakRecordDesc": "单日最多 {count} 条",
+      "topHoursLabel": "最活跃时段",
+      "peakWeekdayLabel": "最活跃周几",
+      "weekendRatio": "周末占比",
+      "weekendRatioDesc": "周末消息占比"
+    },
+    "timeAnalysis": {
+      "memberTrendTitle": "消息趋势",
+      "memberTrendHint": "各成员的月度消息量变化"
+    },
+    "typeAnalysis": {
+      "textDepthTitle": "文字深度分析",
+      "textTotal": "文字消息总数",
+      "avgLength": "平均字数",
+      "medianLength": "中位数长度",
+      "maxLength": "最长消息",
+      "percentiles": "文字长度分位数",
+      "shortMessages": "短消息(≤5字)",
+      "essayMessages": "小作文(≥30字)"
+    }
+  },
+  "interaction": {
+    "layout": "布局",
+    "circular": "环形",
+    "force": "力导向",
+    "directed": "有向",
+    "reset": "重置",
+    "graphHint": "共 {nodes} 位成员，{links} 条互动关系",
+    "noInteraction": "暂无艾特互动数据"
+  },
+  "groupRelationshipGalaxy": {
+    "canvasLabel": "群聊互动关系星空图",
+    "loading": "正在整理群内关系...",
+    "loadFailed": "关系星空图加载失败",
+    "webglUnavailable": "当前环境无法显示星空图",
+    "webglUnavailableDescription": "请启用浏览器硬件加速，或更换支持 WebGL 的环境后重试。",
+    "emptyTitle": "暂无足够的互动关系",
+    "emptyDescription": "当前时间范围内至少需要两位成员产生回复、@ 或相邻发言。",
+    "resetView": "重置视角",
+    "closeDetail": "关闭成员详情",
+    "messageCount": "本群消息",
+    "relationshipScore": "关系强度",
+    "lastInteraction": "最近互动",
+    "signalComposition": "互动构成",
+    "replies": "回复",
+    "mentions": "{'@'} 提及",
+    "proximity": "发言临近",
+    "strongConnections": "关系最密切",
+    "connectionSignals": "回复 {replies} · {'@'} {mentions} · 临近 {proximity}",
+    "noConnections": "暂无可展示的直接关系"
+  },
+  "relationship": {
+    "empty": {
+      "title": "暂无关系数据",
+      "description": "当前时间范围内没有会话记录。"
+    },
+    "trend": {
+      "title": "主动性趋势",
+      "hint": "蓝色线为 {name} 的月度主动发起占比，50% 线为均衡基准"
+    },
+    "hero": {
+      "totalSessionsPrefix": "你们共进行了",
+      "totalSessionsSuffix": "次对话",
+      "initiativePrefix": "其中有",
+      "initiativeByPrefix": "的开场白由",
+      "initiativeBySuffix": "发起",
+      "initiateTimes": "次发起"
+    },
+    "closerTitle": "话题终结者",
+    "closerHint": "统计话题结束时最后发言的人。",
+    "watermarkReport": "关系报告",
+    "monthFormat": "{year}年{month}月",
+    "monthShortFormat": "{month}月",
+    "iceBreaker": {
+      "title": "破冰达人",
+      "hint": "超过 24 小时沉默后主动打破僵局的次数"
+    },
+    "responseLatency": {
+      "title": "回复速度",
+      "hint": "当对方发来消息后，平均多久回复",
+      "seconds": "{n} 秒",
+      "minutesSeconds": "{m}分{s}秒",
+      "hours": "{n} 小时",
+      "hoursMinutes": "{h} 小时 {m} 分钟"
+    },
+    "perseverance": {
+      "title": "锲而不舍",
+      "hintWithThreshold": "对方{threshold}内还没回复就又发了一次消息的次数",
+      "thresholdMinutes": "{n}分钟"
+    },
+    "trajectory": {
+      "title": "互动轨迹",
+      "description": "从月度趋势中查看你们的互动变化",
+      "metrics": {
+        "activity": "对话频率",
+        "response": "回复速度",
+        "perseverance": "连续发送"
+      },
+      "conversations": "对话次数",
+      "iceBreaks": "重新开口",
+      "keyMoments": "关键月份",
+      "activityPeak": "互动高峰",
+      "activityPeakDetail": "共 {count} 次对话",
+      "iceBreakPeak": "重新开口最多",
+      "iceBreakPeakDetail": "共重新开口 {count} 次",
+      "fastestResponse": "回复最快",
+      "fastestResponseDetail": "平均回复 {duration}",
+      "showAll": "查看全部月份",
+      "hideAll": "收起月度数据",
+      "month": "月份"
+    }
+  },
+  "journey": {
+    "loadError": "无法加载聊天历程",
+    "empty": "暂无足够的聊天记录来生成历程",
+    "hero": {
+      "prefix": "你们的聊天记录跨越",
+      "summary": "其中有 {activeMonths} 个月、{activeDays} 天留下了消息。",
+      "filteredSummary": "在当前筛选范围内，有 {activeMonths} 个月、{activeDays} 天留下了消息。",
+      "footprint": "聊天足迹",
+      "monthCount": "跨越 {count} 个月",
+      "monthTooltip": "{month} · {count} 条消息"
+    },
+    "metrics": {
+      "peakMonth": "最热闹的月份",
+      "activeMonths": "活跃月份",
+      "longestConversation": "最长一次畅聊",
+      "longestSilence": "最长一次沉默",
+      "messagesAndDays": "{messages} 条消息 · 活跃 {days} 天",
+      "monthsRatio": "{active} / {total} 个月",
+      "activeDays": "共活跃 {count} 天",
+      "conversationDetail": "{date} · {count} 条消息",
+      "reopenedBy": "由 {name} 再次开口",
+      "reopened": "随后重新开始聊天",
+      "noIndex": "暂无会话索引",
+      "noSilence": "没有超过 24 小时的沉默"
+    },
+    "years": {
+      "title": "一年一页",
+      "description": "按年份翻看聊天留下的篇章",
+      "summary": "{messages} 条消息 · {days} 个活跃日 · {months} 个活跃月",
+      "quiet": "这一年没有留下消息",
+      "peak": "高峰月 {count} 条"
+    },
+    "milestones": {
+      "title": "关键节点",
+      "description": "从开始、热闹到重逢，串起这段聊天历程",
+      "start": "从这里开始",
+      "startDetail": "现有记录中的第一条消息",
+      "peak": "最热闹的月份",
+      "peakDetail": "这个月留下了 {count} 条消息",
+      "longestConversation": "最长一次畅聊",
+      "conversationDetail": "持续 {duration}，共 {count} 条消息",
+      "longestSilence": "最长一次沉默",
+      "silenceRange": "{start} – {end}",
+      "silenceDetailWithMember": "相隔 {duration}，由 {name} 再次开口",
+      "silenceDetail": "相隔 {duration}，重新开始聊天",
+      "end": "记录来到这里",
+      "endDetail": "现有记录中的最后一条消息",
+      "filteredEndDetail": "当前筛选范围内的最后一条消息"
+    },
+    "duration": {
+      "lessThanMinute": "不到 1 分钟",
+      "minutes": "{count} 分钟",
+      "hours": "{count} 小时",
+      "hoursMinutes": "{hours} 小时 {minutes} 分钟",
+      "days": "{count} 天",
+      "daysHours": "{days} 天 {hours} 小时",
+      "months": "{count} 个月",
+      "years": "{count} 年",
+      "yearsMonths": "{years} 年 {months} 个月"
+    },
+    "watermark": "聊天历程"
+  },
+  "timeline": {
+    "title": "时间线视图",
+    "description": "消息时间分布、活跃周期变化趋势等可视化内容"
+  },
+  "charts": {
+    "rankListPro": {
+      "fullRanking": "完整排行",
+      "memberCount": "共 {count} 位成员"
+    },
+    "rankList": {
+      "unit": "条"
+    },
+    "nicknameHistory": {
+      "periodToNow": "{start} ~ 至今",
+      "periodRange": "{start} ~ {end}",
+      "current": "当前",
+      "empty": "暂无昵称记录"
+    },
+    "listPro": {
+      "countTemplate": "共 {count} 项",
+      "fullRanking": "完整排行",
+      "empty": "暂无数据"
+    }
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "confirm": "OK",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "save": "Save",
+  "edit": "Edit",
+  "add": "Add",
+  "capture": "Capture",
+  "close": "Close",
+  "back": "Back",
+  "collapseSidebar": "Collapse sidebar",
+  "expandSidebar": "Expand sidebar",
+  "sidePanel": {
+    "expand": "Expand side panel",
+    "collapse": "Collapse side panel",
+    "resize": "Resize side panel"
+  },
+  "done": "Done",
+  "retry": "Retry",
+  "initFailed": "App initialization failed",
+  "presentationFallback": "Appearance preferences couldn't be loaded in time. System theme and the built-in language are in use for this session.",
+  "webWasmWorkspaceBusy": "The local workspace is temporarily in use by another tab. Wait a moment and retry.",
+  "loading": "Loading...",
+  "loadFailed": "Failed to load",
+  "saveFailed": "Failed to save",
+  "initializing": "Initializing...",
+  "noResults": "No results found",
+  "export": "Export",
+  "exportSuccess": "Export successful",
+  "exportFailed": "Export failed",
+  "generating": "Generating...",
+  "regenerate": "Regenerate",
+  "openFolder": "Open Folder",
+  "viewChatRecords": "View chat records",
+  "errorNoAIConfig": "Please configure AI service in Settings first",
+  "error": {
+    "unknown": "Unknown error"
+  },
+  "messageType": {
+    "text": "Text",
+    "image": "Image",
+    "voice": "Voice",
+    "video": "Video",
+    "file": "File",
+    "emoji": "Emoji",
+    "link": "Link",
+    "location": "Location",
+    "redPacket": "Red Packet",
+    "transfer": "Transfer",
+    "poke": "Poke",
+    "call": "Call",
+    "share": "Share",
+    "reply": "Reply",
+    "forward": "Forward",
+    "contact": "Contact",
+    "system": "System",
+    "recall": "Recalled",
+    "other": "Other",
+    "unknown": "Unknown"
+  },
+  "weekday": {
+    "mon": "Mon",
+    "tue": "Tue",
+    "wed": "Wed",
+    "thu": "Thu",
+    "fri": "Fri",
+    "sat": "Sat",
+    "sun": "Sun"
+  },
+  "month": {
+    "jan": "Jan",
+    "feb": "Feb",
+    "mar": "Mar",
+    "apr": "Apr",
+    "may": "May",
+    "jun": "Jun",
+    "jul": "Jul",
+    "aug": "Aug",
+    "sep": "Sep",
+    "oct": "Oct",
+    "nov": "Nov",
+    "dec": "Dec"
+  },
+  "languageSelect": {
+    "title": "Select Language",
+    "subtitle": "Choose your preferred interface language",
+    "next": "Next"
+  },
+  "agreement": {
+    "title": "Privacy Policy & User Agreement",
+    "subtitle": "Please read carefully before use",
+    "disagree": "I Disagree",
+    "agree": "I Have Read and Agree",
+    "updateNotice": "The agreement has important updates. Please read and confirm again."
+  },
+  "datePicker": {
+    "selectDate": "Select Date",
+    "clearDate": "Clear"
+  },
+  "timeSelect": {
+    "mode": {
+      "recent": "Recent",
+      "quarter": "Quarter",
+      "year": "Year",
+      "custom": "Custom"
+    },
+    "recent": {
+      "oneYear": "Last 1Y",
+      "twoYears": "Last 2Y",
+      "fiveYears": "Last 5Y",
+      "all": "All"
+    },
+    "display": {
+      "recent365": "Last 1 year",
+      "recent730": "Last 2 years",
+      "recent1825": "Last 5 years"
+    },
+    "quarter": {
+      "label": "{year} Q{quarter}"
+    },
+    "year": {
+      "label": "{year}"
+    }
+  },
+  "userSelect": {
+    "allMembers": "All Members"
+  },
+  "memberSearchSelect": {
+    "placeholder": "Search members",
+    "noSecondary": "No other names"
+  },
+  "login": {
+    "description": "This service requires authentication. Enter your API Token to continue.",
+    "tokenLabel": "API Token",
+    "tokenPlaceholder": "clb_xxxxxxxx",
+    "submit": "Login",
+    "hint": "Find the token in the startup log, config.toml, or the --token flag",
+    "errorEmpty": "Please enter a token",
+    "errorInvalid": "Invalid token, please check and try again",
+    "errorNetwork": "Network connection failed",
+    "rememberDevice": "Remember this device",
+    "rememberWarning": "Only check on trusted devices — token will persist in the browser",
+    "logoutTitle": "Account",
+    "logoutDesc": "Sign out of the current session",
+    "logout": "Sign out"
+  }
+}

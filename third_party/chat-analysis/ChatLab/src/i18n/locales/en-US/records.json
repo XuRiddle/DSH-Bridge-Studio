@@ -1,0 +1,141 @@
+{
+  "drawer": {
+    "title": "Chat Record Viewer",
+    "resize": "Resize chat record panel"
+  },
+  "workspace": {
+    "indexMissingTitle": "No conversation summary index yet",
+    "indexMissingDescription": "You can still read the original messages. Generate an index to organize summaries into conversation segments; this does not call AI automatically.",
+    "generateIndex": "Generate index",
+    "indexGenerated": "Generated {count} conversation segments",
+    "indexGenerationFailed": "Failed to generate conversation index",
+    "indexLoadFailedTitle": "Failed to load conversation summary index",
+    "indexLoadFailedDescription": "You can still read the original messages. Retry loading; existing summaries will not be changed."
+  },
+  "messageList": {
+    "loading": "Loading...",
+    "noMessages": "No messages",
+    "tryAdjustFilter": "Try adjusting the filter",
+    "loadingMore": "Loading more...",
+    "scrollUpForMore": "↑ Scroll up to load more",
+    "scrollDownForMore": "↓ Scroll down to load more"
+  },
+  "filter": {
+    "messageId": "Message ID",
+    "memberPlaceholder": "Member",
+    "keywordsPlaceholder": "Keywords, comma separated, Enter to search",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "reset": "Reset",
+    "filter": "Filter"
+  },
+  "timeline": {
+    "timeline": "Summaries",
+    "noSessions": "No summaries",
+    "generateSummary": "Summarize",
+    "updateSummary": "Update summary",
+    "summaryStale": "· Update needed",
+    "tooFewMessages": "Too few"
+  },
+  "summaryFailed": "Summary generation failed",
+  "summaryUnknownError": "Unknown error",
+  "batchSummary": {
+    "title": "Batch Generate Summaries",
+    "trigger": "Batch",
+    "byRange": "By Range",
+    "byTime": "By Time",
+    "selectRange": "Select Range",
+    "rangeStart": "Earliest",
+    "rangeInfo": "About",
+    "sessionsUnit": "sessions",
+    "rangeEnd": "Latest",
+    "timeRange": "Select Time Range",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "week": "Last 7 days",
+    "month": "Last 30 days",
+    "custom": "Custom",
+    "found": "Found",
+    "hasSummary": "already summarized",
+    "needsUpdate": "need updates",
+    "tooFewMessages": "too few messages",
+    "pending": "Pending:",
+    "unit": "",
+    "noPending": "No sessions to generate",
+    "noSessions": "No sessions in this time range",
+    "checking": "Checking...",
+    "loading": "Loading...",
+    "progress": "Progress",
+    "session": "Session",
+    "statusSuccess": "Success",
+    "statusSkipped": "Skipped",
+    "statusFailed": "Failed",
+    "success": "Success:",
+    "failed": "Failed:",
+    "skipped": "Skipped:",
+    "start": "Start",
+    "stop": "Stop"
+  },
+  "topics": {
+    "title": "Topics",
+    "loadFailed": "Failed to load topics",
+    "preflightFailed": "Could not estimate the generation range",
+    "startFailed": "Could not start topic generation",
+    "actionFailed": "Topic task action failed",
+    "deleteFailed": "Failed to delete topics",
+    "emptyTitle": "No topics for this day",
+    "emptyDescription": "AI reads the conversation by calendar day and reconnects the same discussion when it interleaves with others or resumes later. Usage is consumed only when you start it.",
+    "batchSummarize": "Batch summarize",
+    "batchSummarizeTitle": "Batch summarize topics",
+    "summarizeDay": "Summarize this day's topics",
+    "createDescription": "Process through the last day in the chat from your selected starting point. You can pause and resume at any time.",
+    "start": "Start",
+    "noMessages": "No messages in range",
+    "updateDay": "Update day",
+    "pause": "Pause",
+    "resume": "Resume",
+    "progress": "{completed}/{total} days completed",
+    "progressBlock": "Analyzing source block {current}/{total} · {seconds}s elapsed",
+    "progressFinalizing": "Finalizing the day's topics · {seconds}s elapsed",
+    "stale": "Messages for this day changed. This is the last successful result; verify against the original messages until it is updated.",
+    "evidence": "Messages",
+    "deleteTitle": "Delete topics for this day?",
+    "deleteDescription": "This removes only the AI-derived result for this day, not the chat records. You can recreate it later.",
+    "range": {
+      "current": "From viewed day",
+      "currentDescription": "Process from {date} through the last chat day",
+      "custom": "Choose start date",
+      "customDescription": "Process from a selected date through the last chat day",
+      "today": "Start today",
+      "todayDescription": "Process messages from today only",
+      "year": "Start this year",
+      "yearDescription": "Process active days from this year to today",
+      "all": "Start from the beginning",
+      "allDescription": "Backfill from the earliest chat date"
+    },
+    "estimate": {
+      "range": "{start} to {end}",
+      "days": "Active days",
+      "messages": "Messages",
+      "calls": "Est. calls"
+    },
+    "status": {
+      "pending": "Waiting",
+      "running": "Organizing topics",
+      "paused": "Paused",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "topicState": {
+      "active": "Active",
+      "closed": "Concluded"
+    }
+  },
+  "messageItem": {
+    "viewContext": "View Context",
+    "replyTo": "Reply to",
+    "expandMessyContent": "Show full content",
+    "collapseMessyContent": "Collapse"
+  }
+}

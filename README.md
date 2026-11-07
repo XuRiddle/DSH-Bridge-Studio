@@ -19,6 +19,14 @@
 - 在网页内选择 QQ/微信账号与会话、设置格式和媒体选项、创建导出、查看进度、取消任务及打开输出目录。
 - 各服务保留原管理页面入口，微信原导出窗口也可以继续使用。
 
+## 双方互动分析
+
+运行根目录 `Start-Chat-Insights.cmd`，或在控制台进入“双方互动分析”。支持 QQ/微信结构化导入、双方基础统计、主动联系、话题、生活分享、关注与回应、月度时间线，以及原文复核、校正、合并和报告下载。按账号统计，包含 DSH 代发。
+
+语义分析可以连接本机 DSH 或自行配置 OpenAI 兼容 API；基础统计不需要 API Key。经本人开启后，同账号同会话的导出完成可自动更新。`Stop-Chat-Insights.cmd` 暂停分析及自动任务，已有报告和桥接保留。模型识别结果有待复核标记，不将消息量或回复速度换算为“在意程度概率”。
+
+[完整使用方法、统计口径与覆盖边界](docs/chat-insights.md)。源码位于 `packages/chat-insights`，上游原始源码位于 `third_party/chat-analysis`；本机分析库和 Key 位于被 Git 忽略的 `.local/chat-insights`。DSH/Agent 只读分析流程见 `skills/chat-insights/SKILL.md`。
+
 ## 目录
 
 ```text
@@ -171,6 +179,9 @@ npm --prefix apps/control-center run demo
 | 项目 | 本项目用途 | 来源与许可 |
 |---|---|---|
 | DeepSeek Harness | Agent 宿主、插件与会话管理 | [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness)，MIT，以实际发行许可为准 |
+| ChatLab | 聊天交换格式、本地接口设计参考；原始源码位于 third_party/chat-analysis/ChatLab | [ChatLab/ChatLab](https://github.com/ChatLab/ChatLab)，AGPL-3.0 |
+| WeLink | 双向主动开场、回复节奏与时间线设计参考；原始源码位于 third_party/chat-analysis/WeLink | [runzhliu/welink](https://github.com/runzhliu/welink)，AGPL-3.0 |
+| WeChat Chat Analyzer Skill | Python 双向统计和 Agent 报告流程参考；原始源码位于 third_party/chat-analysis/wechat-chat-analyzer | [UniUni2000/wechat-chat-analyzer](https://github.com/UniUni2000/wechat-chat-analyzer)，MIT |
 | qq-bridge / Derpyu520 | QQ 与 DSH 桥接、安全聊天预设、QQ 控制台 | [Derpyu520/qq-bridge](https://github.com/Derpyu520/qq-bridge)，保留完整 MIT 及第三方边界说明；归档包含本机的双账号改动 |
 | SnowLuma | 本机 QQ 互操作运行环境与 OneBot 接口 | [SnowLuma/SnowLuma](https://github.com/SnowLuma/SnowLuma)，源码可见非商业许可；原生组件另受 EULA 约束，不随本仓库分发 |
 | QQChatExporter / shuakami | QQ 实时聊天、媒体提取与离线查看 | [shuakami/qq-chat-exporter](https://github.com/shuakami/qq-chat-exporter)，本机沿用 v6.3.2，GPL-3.0 |
@@ -200,3 +211,9 @@ npm --prefix apps/control-center run demo
 ![聊天工具管理页离线演示](docs/screenshots/tools-demo.png)
 
 ![统一接管与页面内导出离线演示](docs/screenshots/unified-controls-desktop.png)
+
+双方互动分析预览使用合成聊天，展示事件分类与校正流程，不代表本人或好友的真实统计。
+
+![双方互动分析合成示例](docs/screenshots/chat-insights-overview.png)
+
+[查看390px窄屏预览](docs/screenshots/chat-insights-mobile.png)

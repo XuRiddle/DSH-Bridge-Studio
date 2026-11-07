@@ -1,0 +1,147 @@
+{
+  "confirm": "確定",
+  "cancel": "取消",
+  "delete": "刪除",
+  "save": "儲存",
+  "edit": "編輯",
+  "add": "新增",
+  "capture": "截圖",
+  "close": "關閉",
+  "back": "返回上一頁",
+  "collapseSidebar": "收起側邊欄",
+  "expandSidebar": "展開側邊欄",
+  "sidePanel": {
+    "expand": "展開右側面板",
+    "collapse": "收起右側面板",
+    "resize": "調整面板寬度"
+  },
+  "done": "完成",
+  "retry": "重試",
+  "initFailed": "應用程式初始化失敗",
+  "presentationFallback": "外觀偏好未能及時載入，本次啟動已使用系統主題和內建語言。",
+  "webWasmWorkspaceBusy": "本機工作區暫時正由另一個分頁使用。請稍候後重試。",
+  "loading": "載入中...",
+  "loadFailed": "載入失敗",
+  "saveFailed": "儲存失敗",
+  "initializing": "初始化中...",
+  "noResults": "無匹配結果",
+  "export": "匯出",
+  "exportSuccess": "匯出成功",
+  "exportFailed": "匯出失敗",
+  "generating": "產生中...",
+  "regenerate": "重新產生",
+  "openFolder": "開啟資料夾",
+  "viewChatRecords": "檢視聊天紀錄",
+  "errorNoAIConfig": "請先在設定中設定 AI 服務",
+  "error": {
+    "unknown": "未知錯誤"
+  },
+  "messageType": {
+    "text": "文字",
+    "image": "圖片",
+    "voice": "語音",
+    "video": "影片",
+    "file": "檔案",
+    "emoji": "表情",
+    "link": "連結",
+    "location": "位置",
+    "redPacket": "紅包",
+    "transfer": "轉帳",
+    "poke": "拍一拍",
+    "call": "通話",
+    "share": "分享",
+    "reply": "回覆",
+    "forward": "轉發",
+    "contact": "名片",
+    "system": "系統",
+    "recall": "收回",
+    "other": "其他",
+    "unknown": "未知"
+  },
+  "weekday": {
+    "mon": "週一",
+    "tue": "週二",
+    "wed": "週三",
+    "thu": "週四",
+    "fri": "週五",
+    "sat": "週六",
+    "sun": "週日"
+  },
+  "month": {
+    "jan": "1月",
+    "feb": "2月",
+    "mar": "3月",
+    "apr": "4月",
+    "may": "5月",
+    "jun": "6月",
+    "jul": "7月",
+    "aug": "8月",
+    "sep": "9月",
+    "oct": "10月",
+    "nov": "11月",
+    "dec": "12月"
+  },
+  "languageSelect": {
+    "title": "選擇語言",
+    "subtitle": "請選擇您偏好的介面語言",
+    "next": "下一步"
+  },
+  "agreement": {
+    "title": "隱私權政策與使用條款",
+    "subtitle": "使用前請先詳閱",
+    "disagree": "我不同意",
+    "agree": "我已閱讀並同意上述內容",
+    "updateNotice": "條款內容已更新，請重新閱讀並確認"
+  },
+  "datePicker": {
+    "selectDate": "選擇日期",
+    "clearDate": "清除日期"
+  },
+  "timeSelect": {
+    "mode": {
+      "recent": "最近",
+      "quarter": "按季",
+      "year": "按年",
+      "custom": "自訂"
+    },
+    "recent": {
+      "oneYear": "近一年",
+      "twoYears": "近兩年",
+      "fiveYears": "近五年",
+      "all": "全部"
+    },
+    "display": {
+      "recent365": "最近一年",
+      "recent730": "最近兩年",
+      "recent1825": "最近五年"
+    },
+    "quarter": {
+      "label": "{year}年 第{quarter}季"
+    },
+    "year": {
+      "label": "{year}年"
+    }
+  },
+  "userSelect": {
+    "allMembers": "全部成員"
+  },
+  "memberSearchSelect": {
+    "placeholder": "搜尋成員",
+    "noSecondary": "無其他名稱"
+  },
+  "login": {
+    "description": "此服務已開啟認證保護，請輸入 API Token 登入",
+    "tokenLabel": "API Token",
+    "tokenPlaceholder": "clb_xxxxxxxx",
+    "submit": "登入",
+    "hint": "Token 可在啟動日誌、config.toml 或 --token 啟動參數中取得",
+    "errorEmpty": "請輸入 Token",
+    "errorInvalid": "Token 無效，請檢查後重試",
+    "errorNetwork": "網路連線失敗",
+    "rememberDevice": "記住此裝置",
+    "rememberWarning": "僅在可信裝置上勾選，Token 將持久保存在瀏覽器中",
+    "logoutTitle": "帳戶",
+    "logoutDesc": "退出目前認證登入",
+    "logout": "登出"
+  }
+}

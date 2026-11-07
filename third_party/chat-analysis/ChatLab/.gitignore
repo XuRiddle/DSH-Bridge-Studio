@@ -1,0 +1,50 @@
+# OSX
+.DS_Store
+
+# Node.js
+node_modules
+
+# local env files
+.env.local
+.env.*.local
+
+# Log files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+error-log-*.txt
+
+# IDE
+.vscode/*
+!.vscode/settings.json
+!.vscode/snippets.code-snippets
+!.vscode/extensions.json
+
+# Project
+dist/
+dist-cli-web/
+dist-web-wasm/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+apps/cli/native/
+apps/desktop/native/
+.history/
+out
+release-config.json
+src/auto-imports.d.ts
+src/components.d.ts
+*.tsbuildinfo
+
+# 使用npm作为包管理器
+yarn.lock
+
+# AI
+.cursor
+.antigravitycli
+.docs
+
+.playwright-mcp/
+
+# Local real-chat samples for manual testing (privacy: never commit)
+weixin-demo.json

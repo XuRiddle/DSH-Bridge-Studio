@@ -1,0 +1,46 @@
+{
+  "batchManage": {
+    "searchPlaceholder": "チャット名を検索",
+    "searchResult": "{count} / {total} 件を検出",
+    "ownerIssues": "{count} 件の会話で自分が未設定です",
+    "ownerStatus": {
+      "missing": "未設定",
+      "unresolved": "要確認"
+    },
+    "noSearchResult": "一致するチャット履歴が見つかりません",
+    "selectAll": "すべて選択",
+    "shiftClickHint": "Shiftキーを押しながらクリックで範囲選択できます",
+    "selected": "{count} 件を選択中",
+    "empty": "チャット履歴がありません",
+    "delete": "選択した項目を削除",
+    "confirmTitle": "削除の確認",
+    "confirmMessage": "選択した {count} 件のチャット履歴を削除しますか？この操作は取り消せません。",
+    "deleting": "削除中...",
+    "columns": {
+      "name": "名前",
+      "platform": "プラットフォーム",
+      "owner": "自分",
+      "messages": "メッセージ数",
+      "summaries": "AI要約",
+      "aiChats": "AI チャット",
+      "importedAt": "インポート日時"
+    },
+    "clickToEdit": "クリックして名前を編集",
+    "merge": "選択項目を結合",
+    "mergeHint": "結合するには同じチャット種別の履歴を 2 件以上選択してください",
+    "mergeConfirmTitle": "チャット履歴を結合",
+    "mergeConfirmMessage": "選択した {count} 件のチャット履歴を結合し、新しい統合履歴を作成します。",
+    "deleteOriginalsLabel": "結合後に元のチャット履歴を削除する",
+    "mergeRiskWarning": "重要な警告：削除は元に戻せず、プラットフォーム間の文脈差により意味が混在する可能性があります。続行前に元データをバックアップしてください。",
+    "mergeSteps": {
+      "exporting": "チャット履歴をエクスポート中...",
+      "parsing": "ファイルを解析中...",
+      "checking": "競合を検出中...",
+      "merging": "データを結合中...",
+      "cleaning": "一時ファイルを削除中..."
+    },
+    "mergeSuccess": "{count} 件のチャット履歴を結合しました",
+    "mergeError": "結合に失敗しました：{error}",
+    "mergedSuffix": "結合"
+  }
+}

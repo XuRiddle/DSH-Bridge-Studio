@@ -1,0 +1,88 @@
+{
+  "ownerPrompt": {
+    "title": "Who Are You?",
+    "subtitle": "Select your identity in this chat",
+    "description": "Your messages will appear on the right side of the chat viewer, and AI conversations can identify you for more accurate analysis. Other chats from the same platform will be filled in automatically.",
+    "searchPlaceholder": "Search members",
+    "noMatch": "No matching members found",
+    "empty": "No member data",
+    "later": "Later",
+    "notInConversation": "I'm not in this conversation",
+    "save": "Save",
+    "clear": "Clear current selection",
+    "saved": "Your identity has been set",
+    "appliedToOthers": "Automatically applied to {count} chats from the same platform",
+    "saveFailed": "Failed to set identity",
+    "currentOwner": "I am: {name}",
+    "choose": "Choose who I am",
+    "change": "Change",
+    "helper": "Helps AI identify you in conversations for more accurate analysis"
+  },
+  "list": {
+    "title": "Group Member Management",
+    "description": "{count} members. Add aliases or remove members",
+    "searchPlaceholder": "Search nickname, account name, ID or alias",
+    "noMatch": "No matching members found",
+    "empty": "No member data available",
+    "loadError": "Failed to load members. Please try again",
+    "table": {
+      "accountName": "Account Name",
+      "groupNickname": "Group Nickname",
+      "messageCount": "Messages",
+      "lastMessageTime": "Last Message",
+      "customAlias": "Custom Aliases",
+      "actions": "Actions"
+    },
+    "aliasPlaceholder": "Press Enter to add",
+    "delete": "Delete",
+    "deleteSelected": "Delete Selected",
+    "mergeSelected": "Merge Selected",
+    "selectedCount": "{count} members selected",
+    "pagination": "Showing {start} - {end} of {total} members",
+    "tip": "Tip: Adding aliases helps identify chat participants and improves search and AI analysis accuracy.",
+    "mergeModal": {
+      "title": "Merge Members?",
+      "content": "Merge {source} ({sourceCount} messages) into {target} ({targetCount} messages). By default, the merged name keeps the member with more messages.",
+      "hint": "This action cannot be undone. All messages from the merged member will be reassigned to the kept member.",
+      "cancel": "Cancel",
+      "confirm": "Confirm Merge"
+    },
+    "batchDeleteModal": {
+      "title": "Delete Selected Members?",
+      "content": "This will delete {count} selected members and their {messageCount} messages. This action cannot be undone."
+    },
+    "modal": {
+      "title": "Delete Member?",
+      "content": "This will delete member {name} and their {count} messages. This action cannot be undone.",
+      "cancel": "Cancel",
+      "confirm": "Confirm Delete"
+    }
+  },
+  "nicknameHistory": {
+    "note": "Note: QQ's legacy client can export chat history as txt format, which provides the most accurate nickname history",
+    "title": "Nickname History",
+    "loading": "Loading...",
+    "hasChanges": "{count} members have changed nicknames",
+    "noChanges": "No nickname changes",
+    "current": "Current",
+    "empty": "No members have changed their nicknames",
+    "loadingText": "Loading nickname history..."
+  },
+  "relationships": {
+    "loading": "Analyzing {'@'} interaction data...",
+    "rankingTitle": "{'@'} Interaction Ranking",
+    "rankModes": {
+      "mentioners": "Sent {'@'}",
+      "mentioned": "Received {'@'}"
+    },
+    "topMentionersDescription": "Ranked by {'@'} mentions sent",
+    "topMentionedDescription": "Ranked by {'@'} mentions received",
+    "times": "times",
+    "emptyTitle": "📱 {'@'} Interaction Analysis",
+    "empty": "No {'@'} interaction data available"
+  },
+  "private": {
+    "title": "Chat Members",
+    "description": "{count} members. Add aliases for search and AI analysis"
+  }
+}

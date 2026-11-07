@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { createLayout, Integrations, SERVICE_IDS } from './integrations.mjs';
 import { DemoIntegrations } from './demo.mjs';
 import { redact } from './config-store.mjs';
+import { InsightManager } from './chat-insights.mjs';
+import { routeInsights } from './insights-routes.mjs';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const headers = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store',
@@ -21,6 +23,8 @@ async function readBody(request) {
 export async function startServer({ port = 3190, demo = false, integrations, layout = createLayout(APP_ROOT), host = '127.0.0.1' } = {}) {
   if (host !== '127.0.0.1') throw new Error('控制台只监听本机回环地址。');
   const manager = integrations ?? (demo ? new DemoIntegrations() : new Integrations(layout));
+  const insights = new InsightManager(layout, manager, { demo });
+  await insights.ready;
   const token = crypto.randomBytes(32).toString('hex');
   const server = http.createServer(async (request, response) => {
     const boundPort = server.address().port, cookieName = `dsh_control_${boundPort}`;
@@ -32,7 +36,7 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       const url = new URL(request.url, `http://${hostHeader}`);
       if (url.pathname === '/health' && request.method === 'GET') return send(200, { app: 'dsh-bridge-control-center', version: '1.0.0', demo });
       if (url.pathname === '/favicon.ico') { response.writeHead(204, headers); response.end(); return; }
-      if (['/', '/app.js', '/exports-ui.js', '/style.css'].includes(url.pathname) && request.method === 'GET') {
+      if (['/', '/app.js', '/exports-ui.js', '/insights-ui.js', '/style.css'].includes(url.pathname) && request.method === 'GET') {
         const file = path.join(layout.appRoot, 'public', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
         const content = await fs.readFile(file);
         response.writeHead(200, { ...headers, 'content-type': url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : url.pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8',
@@ -46,6 +50,7 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       if (!['GET', 'PUT', 'POST'].includes(request.method)) return send(405, { error: '方法不被允许。' });
       if (request.method !== 'GET' && request.headers['x-control-request'] !== '1') return send(403, { error: '缺少控制台请求标记。' });
       const body = request.method === 'GET' ? null : await readBody(request);
+      if (await routeInsights({ request, response, url, body, insights, send, headers })) return;
       let match;
       if (request.method === 'GET' && url.pathname === '/api/status') return send(200, await manager.snapshot(url.searchParams.get('refresh') === '1'));
       if (url.pathname === '/api/reply-control') {
@@ -103,7 +108,7 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
   server.keepAliveTimeout = 3000;
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   const url = `http://${host}:${server.address().port}`;
-  return { server, manager, url, close: () => new Promise(resolve => { server.close(resolve); server.closeIdleConnections(); }) };
+  return { server, manager, insights, url, close: async () => { await insights.close(); await new Promise(resolve => { server.close(resolve); server.closeIdleConnections(); }); } };
 }
 if (import.meta.main) {
   const port = Number(process.argv.find(value => value.startsWith('--port='))?.split('=')[1] || process.env.DSH_CONTROL_PORT || 3190);

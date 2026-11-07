@@ -1,0 +1,150 @@
+{
+  "groupChat": {
+    "loading": "Loading analysis data...",
+    "loadError": "Unable to load session data"
+  },
+  "privateChat": {
+    "loading": "Loading analysis data...",
+    "loadError": "Unable to load session data"
+  },
+  "tabs": {
+    "overview": "Overview",
+    "insights": "Insights",
+    "ranking": "Rankings",
+    "aiChat": "AI Chat",
+    "memory": "Memory",
+    "more": "More",
+    "debug": "Debug"
+  },
+  "debug": {
+    "sqlTables": "SQL Tables",
+    "basicTools": "Basic Tools",
+    "tableBrowser": {
+      "chatDb": "Chat DB",
+      "aiDb": "AI Chat DB",
+      "rowCount": "{count} rows",
+      "page": "Page {current} / {total}",
+      "refresh": "Refresh",
+      "noData": "No data",
+      "editRow": "Edit",
+      "deleteRow": "Delete Row",
+      "confirmDelete": "Are you sure you want to delete this row?",
+      "allConversations": "All Conversations",
+      "copyCell": "Copy Selected",
+      "copyRow": "Copy Row (JSON)",
+      "clearDebugContext": "Clear Debug Context",
+      "confirmClearDebug": "Clear debug_context for all messages? This cannot be undone."
+    }
+  },
+  "memory": {
+    "tabs": {
+      "records": "Chat Memories"
+    }
+  },
+  "tooltip": {
+    "viewChatRecord": "View Chat History",
+    "semanticIndex": "Semantic Index",
+    "incrementalImport": "Import More",
+    "memberManagement": "Manage Member",
+    "more": "More"
+  },
+  "incremental": {
+    "title": "Append Chat Records",
+    "description": "Select chat record file to append to \"{name}\". Duplicates will be automatically removed.",
+    "homeAutoImportHint": "The home page now supports automatic incremental imports. When you have new chat records, simply drag them onto the home page.",
+    "dropHint": "Click to select or drop file here",
+    "analyzing": "Analyzing file...",
+    "totalInFile": "Total in file",
+    "newMessages": "New messages",
+    "duplicates": "Duplicates",
+    "noNewMessages": "No new messages found, all messages already exist",
+    "importing": "Importing...",
+    "import": "Import {count} messages",
+    "success": "Import successful",
+    "successDetail": "Successfully appended {count} new messages",
+    "failed": "Import failed"
+  },
+  "subTabs": {
+    "insights": {
+      "typeAnalysis": "Types",
+      "timeAnalysis": "Time",
+      "topic": "Topics",
+      "relationship": "Relationship",
+      "journey": "Journey",
+      "languagePreference": "Language Preference"
+    },
+    "ranking": {
+      "overall": "Overall",
+      "interaction": "Interaction Ranking",
+      "proximity": "Proximity Ranking",
+      "keyword": "Keywords"
+    },
+    "quotes": {
+      "hotRepeat": "Hot Repeats",
+      "catchphrase": "Catchphrases"
+    },
+    "member": {
+      "nicknameHistory": "Nickname History"
+    }
+  },
+  "overview": {
+    "messageTypeDistribution": "Message Type Distribution",
+    "memberDistribution": "Member Activity Distribution",
+    "others": "Others",
+    "memberComparison": "Member Comparison",
+    "statCards": {
+      "dailyAvgMessages": "Daily Avg Messages",
+      "messagesCount": "{count} msgs",
+      "daysCount": "{count} days total",
+      "imageMessages": "Image Messages",
+      "imagesCount": "{count} images",
+      "peakHour": "Peak hour:",
+      "mostActiveWeekday": "Most Active Day",
+      "messagesOnDay": "{count} messages",
+      "weekendActivity": "Weekend Activity",
+      "weekendRatio": "Weekend message ratio",
+      "mostActiveDate": "Most Active Date",
+      "consecutiveStreak": "Streak",
+      "daysStreak": "{count} days",
+      "longestStreak": "Longest active streak",
+      "activityRate": "Activity Rate",
+      "activeDaysRatio": "Days with messages",
+      "lateNightChat": "Late Night Chat",
+      "lateNightRatio": "{ratio}% of all messages"
+    },
+    "dailyTrend": {
+      "title": "Daily Message Trend"
+    },
+    "identity": {
+      "privateChat": "Private",
+      "groupChat": "Group",
+      "totalMessages": "Total Messages",
+      "durationDays": "Duration Days",
+      "activeDays": "Active Days",
+      "dailyAvgMessages": "Daily Avg"
+    },
+    "tools": "Quick Tools"
+  },
+  "toolsPanel": {
+    "miniMode": "Mini mode",
+    "exitMini": "Exit mini mode"
+  },
+  "messageExport": {
+    "title": "Export Records",
+    "selectOutputDir": "Select Output Directory",
+    "format": "Format"
+  },
+  "filter": {
+    "timeRange": "Time Range",
+    "allTime": "All Time",
+    "today": "Today",
+    "lastWeek": "Last 7 Days",
+    "lastMonth": "Last Month",
+    "last3Months": "Last 3 Months",
+    "lastYear": "Last Year",
+    "customTime": "Custom",
+    "exportSuccess": "Export successful",
+    "exportFailed": "Export failed",
+    "exportPreparing": "Preparing export..."
+  }
+}

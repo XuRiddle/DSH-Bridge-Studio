@@ -1,0 +1,87 @@
+{
+  "ownerPrompt": {
+    "title": "你是谁？",
+    "subtitle": "选择你在这个对话中的身份",
+    "description": "设置后你的消息会显示在聊天记录查看器右侧，AI 对话也能识别你的身份，分析更准确。同平台的其他对话会自动套用。",
+    "searchPlaceholder": "搜索成员",
+    "noMatch": "没有找到匹配的成员",
+    "empty": "暂无成员数据",
+    "later": "稍后",
+    "notInConversation": "当前对话中没有我",
+    "save": "保存",
+    "clear": "清除当前选择",
+    "saved": "已设置你的身份",
+    "appliedToOthers": "已自动应用到 {count} 个同平台会话",
+    "saveFailed": "设置身份失败",
+    "currentOwner": "我是：{name}",
+    "choose": "选择我是谁",
+    "change": "修改",
+    "helper": "设置后 AI 对话能识别你的身份，分析更准确"
+  },
+  "list": {
+    "title": "成员管理",
+    "description": "共 {count} 位成员，可为成员添加别名备注或移除成员",
+    "searchPlaceholder": "搜索群昵称、账号名称、ID 或别名",
+    "noMatch": "没有找到匹配的成员",
+    "empty": "暂无成员数据",
+    "table": {
+      "accountName": "账号名称",
+      "groupNickname": "群昵称",
+      "messageCount": "消息数",
+      "lastMessageTime": "最后发言",
+      "customAlias": "自定义别名",
+      "actions": "操作"
+    },
+    "aliasPlaceholder": "输入后回车添加",
+    "delete": "删除",
+    "deleteSelected": "删除选中",
+    "mergeSelected": "合并选中",
+    "selectedCount": "已选 {count} 位成员",
+    "pagination": "显示 {start} - {end} 条，共 {total} 位成员",
+    "tip": "提示：添加别名可以更好地识别聊天记录中的对话对象，别名将用于搜索和 AI 分析中。",
+    "mergeModal": {
+      "title": "确认合并成员？",
+      "content": "将成员 {source}（{sourceCount} 条消息）合并到 {target}（{targetCount} 条消息）下。默认保留消息更多一方的名称。",
+      "hint": "合并后不可恢复，被合并成员的消息将全部归属到保留成员。",
+      "cancel": "取消",
+      "confirm": "确认合并"
+    },
+    "batchDeleteModal": {
+      "title": "确认批量删除成员？",
+      "content": "即将删除选中的 {count} 位成员及其 {messageCount} 条消息，此操作不可恢复。"
+    },
+    "modal": {
+      "title": "确认删除成员？",
+      "content": "即将删除成员 {name} 及其 {count} 条消息，此操作不可恢复。",
+      "cancel": "取消",
+      "confirm": "确认删除"
+    }
+  },
+  "nicknameHistory": {
+    "note": "备注：QQ的旧版客户端支持导出聊天记录为txt版本，这个版本会获得最准确的昵称变更记录",
+    "title": "昵称变更记录",
+    "loading": "加载中...",
+    "hasChanges": "{count} 位成员曾修改过昵称",
+    "noChanges": "暂无成员修改昵称",
+    "current": "当前",
+    "empty": "该群组所有成员均未修改过昵称",
+    "loadingText": "正在加载昵称变更记录..."
+  },
+  "relationships": {
+    "loading": "正在分析 {'@'} 互动数据...",
+    "rankingTitle": "{'@'} 互动排行",
+    "rankModes": {
+      "mentioners": "主动 {'@'}",
+      "mentioned": "被 {'@'}"
+    },
+    "topMentionersDescription": "按主动 {'@'} 次数排序",
+    "topMentionedDescription": "按被 {'@'} 次数排序",
+    "times": "次",
+    "emptyTitle": "📱 {'@'} 互动分析",
+    "empty": "暂无 {'@'} 互动数据"
+  },
+  "private": {
+    "title": "对话成员",
+    "description": "共 {count} 位成员，可为成员添加别名备注用于搜索和 AI 分析"
+  }
+}

@@ -1,0 +1,91 @@
+# ===========================
+# 微信解密数据（敏感，绝对不提交）
+# ===========================
+decrypted/
+data/
+
+# 用户偏好（含 AI provider 的 API key、OAuth token；dev 模式默认写到仓库根，
+# App 模式走 ~/Library/Application Support/WeLink/）。绝对不能提交。
+preferences.json
+prefs.json
+chatgpt-auth.json
+.chatgpt-auth-*
+
+# ===========================
+# 后端
+# ===========================
+backend/welink-backend
+backend/backend
+backend/api/
+
+# ===========================
+# MCP Server
+# ===========================
+mcp-server/welink-mcp
+mcp-server/mcp-server
+
+# ===========================
+# 前端
+# ===========================
+frontend/node_modules/
+frontend/dist/
+
+# ===========================
+# macOS App 构建产物
+# ===========================
+# backend/static/ 由 make dmg 自动填充，不提交（保留 .gitkeep）
+backend/static/*
+!backend/static/.gitkeep
+backend/WeLink
+dist/
+
+# ===========================
+# 系统 / 编辑器
+# ===========================
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ===========================
+# Claude Code
+# ===========================
+CLAUDE.md
+.claude/
+
+# ===========================
+# 环境变量
+# ===========================
+.env
+.env.local
+.env.*.local
+pr/
+REFACTORING.md
+# SSL certificates
+docs/certs/
+
+# docs website
+docs/node_modules/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+docs/certs/
+ai_analysis.db
+
+# Private SFT datasets / weights / worker credentials and Python build caches.
+sft-data/
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+
+# ===========================
+# 服务器本地配置（访问统计等，不提交）
+# ===========================
+.server-local/
+pics/*.md
+
+# Python worker packaging output
+workers/sft/build/
+workers/sft/dist/

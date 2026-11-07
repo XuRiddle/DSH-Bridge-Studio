@@ -1,0 +1,538 @@
+{
+  "tab": {
+    "sqlLab": "SQL 實驗室"
+  },
+  "chat": {
+    "scrollToBottom": "回到底部",
+    "history": {
+      "loadEarlier": "載入更早對話"
+    },
+    "input": {
+      "placeholderWithSlash": "輸入你的問題，或輸入 / 選擇技能、輸入 {'@'} 選擇成員...",
+      "placeholderWithActiveSkill": "已選擇 /{name}，請輸入具體問題...",
+      "slashHint": "輸入 / 選擇技能",
+      "useSkill": "選擇技能",
+      "mentionHint": "輸入 {'@'} 選擇成員",
+      "mentionEmpty": "沒有符合的成員",
+      "mentionEmptyHint": "可按暱稱、別名或帳號搜尋",
+      "slashEmpty": "沒有符合的技能",
+      "slashEmptyHint": "開啟技能管理匯入內建技能，或建立自訂技能",
+      "manageSkills": "管理技能",
+      "previewTagsLabel": "標籤",
+      "previewToolsLabel": "工具",
+      "previewUnavailable": "暫無可預覽的技能提示詞",
+      "quickAsk": "快速提問",
+      "editQuickAsk": "編輯快速提問",
+      "send": "送出",
+      "needMoreThanSkill": "只選擇技能還不能送出，請繼續輸入具體問題",
+      "needQuestion": "請輸入問題後再送出"
+    },
+    "fork": {
+      "success": "已複製對話",
+      "failed": "複製對話失敗"
+    },
+    "backgroundTask": {
+      "runningShort": "進行中",
+      "runningTitle": "AI 正在背景推理",
+      "runningDescription": "上一個問題仍在推理中，請等待完成或先停止。",
+      "blockedAction": "目前回答仍在生成中，請先等待完成或手動停止。",
+      "return": "返回查看"
+    },
+    "message": {
+      "copy": {
+        "tooltip": "複製 Markdown",
+        "success": "Markdown 已複製到剪貼簿",
+        "failed": "複製 Markdown 失敗"
+      },
+      "process": {
+        "label": "執行過程",
+        "processing": "處理中",
+        "processed": "已處理",
+        "duration": "耗時 {duration}",
+        "working": "正在處理",
+        "planning": "正在規劃",
+        "failed": "未完成",
+        "step": "{count} 步",
+        "steps": "{count} 步"
+      },
+      "toolResult": {
+        "view": "查看結果",
+        "title": "傳送給 AI 的工具結果",
+        "copy": "複製結果",
+        "copySuccess": "工具結果已複製",
+        "copyFailed": "複製工具結果失敗",
+        "displayTruncated": "此歷史結果只保存了截斷版本；原本那一輪 AI 可能看到了更完整的內容。"
+      },
+      "edit": {
+        "tooltip": "編輯並重新生成",
+        "submit": "送出"
+      },
+      "fork": {
+        "tooltip": "從此處複製對話"
+      },
+      "chart": {
+        "expand": "開啟大圖",
+        "empty": "暫無資料",
+        "rows": "{count} 行資料",
+        "truncated": "已截斷"
+      },
+      "generating": "正在產生回覆...",
+      "summary": {
+        "label": "上下文摘要",
+        "info": "以上對話已被壓縮為摘要以節省上下文空間"
+      },
+      "plan": {
+        "label": "分析計畫",
+        "evidenceNeeded": "所需證據",
+        "suggestedTools": "建議工具",
+        "successCriteria": "完成標準",
+        "noTools": "無"
+      },
+      "think": {
+        "labels": {
+          "think": "已思考",
+          "analysis": "分析",
+          "reasoning": "推理",
+          "reflection": "反思",
+          "planValidation": "產生計畫",
+          "other": "思考（{tag}）"
+        },
+        "loading": "思考中",
+        "duration": "耗時 {seconds} 秒"
+      },
+      "toolParams": {
+        "keywords": "關鍵字",
+        "time": "時間",
+        "getMessages": "取得 {count} 則訊息",
+        "limit": "限制 {count} 則",
+        "contextWithMessages": "{msgCount} 則訊息的前後各 {contextSize} 則上下文",
+        "context": "前後各 {size} 則上下文",
+        "topMembers": "前 {count} 名成員",
+        "search": "搜尋",
+        "getMemberList": "取得成員列表",
+        "memberId": "成員 ID",
+        "timeStats": {
+          "hourly": "按小時",
+          "weekday": "按星期",
+          "daily": "按日期"
+        }
+      }
+    },
+    "thinking": {
+      "processingResult": "正在整理結果",
+      "called": "已執行：",
+      "analyzing": "正在分析問題...",
+      "compressing": "正在壓縮上下文...",
+      "toolProgress": {
+        "checking_capabilities": "正在檢查檢索能力",
+        "semantic_search": "正在進行語意檢索",
+        "keyword_search": "正在進行關鍵字檢索",
+        "assembling_evidence": "正在整理證據"
+      }
+    },
+    "statusBar": {
+      "model": {
+        "notConfigured": "AI 尚未設定"
+      },
+      "agent": {
+        "label": "Agent",
+        "contextTokens": "上下文",
+        "phase": {
+          "compressing": "壓縮上下文",
+          "preparing": "準備中",
+          "thinking": "思考中",
+          "tool_running": "工具執行中",
+          "responding": "回覆中",
+          "completed": "已完成",
+          "aborted": "已停止",
+          "error": "錯誤"
+        },
+        "phaseShort": {
+          "compressing": "壓縮",
+          "preparing": "準備",
+          "thinking": "思考",
+          "tool_running": "工具",
+          "responding": "回覆",
+          "completed": "完成",
+          "aborted": "停止",
+          "error": "錯誤"
+        }
+      },
+      "thinking": {
+        "title": "思考強度",
+        "tooltip": "設定模型的思考強度",
+        "level": {
+          "default": "預設",
+          "off": "關閉",
+          "minimal": "極低",
+          "low": "低",
+          "medium": "中",
+          "high": "高",
+          "xhigh": "最高",
+          "auto": "自動"
+        }
+      },
+      "tokenUsageTitle": "累計 Token 用量",
+      "cacheHit": "快取命中",
+      "export": {
+        "label": "匯出",
+        "title": "匯出當前對話"
+      },
+      "log": {
+        "label": "日誌",
+        "title": "開啟當前 AI 日誌檔案",
+        "openFailed": "開啟日誌失敗",
+        "openFailedDesc": "請稍後重試"
+      }
+    },
+    "conversation": {
+      "newChat": "新對話",
+      "newConversation": "新建對話",
+      "empty": "暫無歷史紀錄",
+      "startNew": "開始新對話",
+      "titlePlaceholder": "輸入標題...",
+      "group": {
+        "last7Days": "最近 7 天",
+        "last30Days": "最近 30 天"
+      },
+      "rename": "重新命名",
+      "copyId": "複製 ID",
+      "delete": "刪除",
+      "export": {
+        "createdAt": "建立時間",
+        "user": "使用者",
+        "assistant": "AI 助手",
+        "noMessages": "對話沒有訊息"
+      }
+    },
+    "error": {
+      "title": "處理失敗",
+      "detail": "錯誤詳情",
+      "viewDetail": "查看詳情",
+      "requestUrl": "請求路徑",
+      "statusCode": "狀態碼",
+      "responseBody": "回應內容",
+      "responseHeaders": "回應標頭",
+      "requestBody": "請求主體",
+      "name": "錯誤名稱",
+      "message": "錯誤訊息",
+      "stack": "堆疊資訊",
+      "cause": "錯誤原因",
+      "provider": "服務商",
+      "copyAll": "複製全部",
+      "copied": "已複製到剪貼簿",
+      "unknown": "未知錯誤"
+    },
+    "evidence": {
+      "title": "依據證據",
+      "query": "問題",
+      "criteria": "判定標準",
+      "empty": "未找到明確可計入的證據",
+      "totalSources": "共 {count} 條來源",
+      "mode": {
+        "auto": "自動",
+        "hybrid": "語意 + 關鍵字",
+        "semantic": "語意檢索",
+        "keyword": "關鍵字檢索"
+      },
+      "group": {
+        "included": "計入證據",
+        "excluded": "不計入",
+        "uncertain": "不確定"
+      },
+      "warning": {
+        "criteria_missing": "未提供判定標準，分組結果較為保守",
+        "keywords_missing_for_hybrid": "未提供關鍵字，已退化為純語意檢索",
+        "keywords_required_for_keyword_mode": "關鍵字模式需要提供關鍵字",
+        "semantic_unavailable": "語意索引不可用，已改用關鍵字檢索",
+        "keyword_unavailable": "關鍵字檢索不可用",
+        "semantic_partial": "語意檢索結果可能不完整"
+      }
+    },
+    "crossChatEvidence": {
+      "title": "跨對話證據",
+      "query": "搜尋詞",
+      "summary": "{sources} 條 · {sessions} 個對話",
+      "sourceCount": "{count} 條",
+      "coverage": "已搜尋 {scanned}/{candidates} 個候選對話",
+      "partial": "結果已截斷",
+      "empty": "找不到可顯示的來源訊息"
+    }
+  },
+  "global": {
+    "title": "AI 對話",
+    "subtitle": "跨聯絡人與群聊查詢本機聊天記錄",
+    "empty": {
+      "title": "從一段關係開始分析",
+      "description": "選擇聯絡人或群聊後提問，也可以直接搜尋你忘記和誰聊過的話題。只會按目前問題讀取必要的本機資料。"
+    },
+    "input": {
+      "placeholder": "輸入問題，輸入 {'@'} 選擇聯絡人或群聊..."
+    },
+    "memory": {
+      "button": "記憶",
+      "title": "長期記憶",
+      "description": "管理 AI 在不同對話間持續使用的偏好、個人背景與關係記憶。",
+      "preferences": "偏好",
+      "self": "關於我",
+      "entities": "聯絡人和群聊",
+      "count": "{count} 條",
+      "empty": "暫無記憶，你可以在對話中讓 AI 記住。",
+      "add": "新增",
+      "createTitle": "新增記憶",
+      "scopeLabel": "儲存到：{scope}",
+      "selectEntity": "請選擇聯絡人或群聊",
+      "contentPlaceholder": "輸入一條長期有效的偏好或事實",
+      "source": {
+        "user": "使用者確認",
+        "ai": "AI 形成"
+      },
+      "createdAt": "建立於 {time}",
+      "updatedAt": "更新於 {time}",
+      "viewSource": "查看來源對話",
+      "sourceUnavailable": "來源已無法使用",
+      "aiSourceWarning": "歷史分析線索，使用時需重新核驗聊天證據",
+      "clearCurrent": "清空目前分類",
+      "clearAll": "清空全部",
+      "confirmDelete": "確定刪除這條記憶嗎？",
+      "confirmClearView": "確定清空目前分類中的全部記憶嗎？",
+      "confirmClearAll": "確定清空全部長期記憶嗎？此操作無法復原。",
+      "toast": {
+        "loadFailed": "載入記憶失敗",
+        "created": "記憶已新增",
+        "createFailed": "新增記憶失敗",
+        "saved": "記憶已更新",
+        "saveFailed": "更新記憶失敗",
+        "deleted": "記憶已刪除",
+        "deleteFailed": "刪除記憶失敗",
+        "cleared": "記憶已清空",
+        "clearFailed": "清空記憶失敗"
+      }
+    },
+    "entityPicker": {
+      "contacts": "聯絡人",
+      "groups": "群聊",
+      "search": "搜尋名稱",
+      "loadFailed": "聯絡人載入失敗",
+      "empty": "沒有符合的結果"
+    },
+    "toast": {
+      "loadFailed": "載入 AI 對話失敗",
+      "renameFailed": "重新命名失敗",
+      "deleteFailed": "刪除失敗",
+      "busy": "已有 AI 分析正在進行"
+    }
+  },
+  "sqlLab": {
+    "editor": {
+      "errorEmptySQL": "請輸入 SQL 語句",
+      "placeholder": "輸入 SQL 查詢語句...",
+      "tip": "提示：雙擊左側欄位名可插入到 SQL",
+      "history": "歷史",
+      "generateAndRun": "生成並執行",
+      "switchToSQLMode": "切換為 SQL 輸入模式",
+      "switchToPromptMode": "切換為 Prompt 輸入模式",
+      "run": "執行"
+    },
+    "schema": {
+      "tables": "資料表",
+      "doubleClickToInsert": "雙擊插入到 SQL",
+      "primaryKey": "主鍵"
+    },
+    "result": {
+      "queryError": "查詢錯誤",
+      "rows": "{count} 行",
+      "readableTime": "時間戳轉日期",
+      "viewChat": "檢視聊天紀錄",
+      "summarize": "整理摘要",
+      "pageSize": "每頁",
+      "emptyResult": "查詢結果為空",
+      "initialState": "輸入 SQL 語句後執行，即可查看結果",
+      "initialHint": "僅支援唯讀查詢（SELECT / WITH），建議添加 LIMIT 以提升效能",
+      "summaryTitle": "AI 分析摘要",
+      "analyzing": "AI 正在分析結果...",
+      "errorSummary": "總結失敗"
+    },
+    "generate": {
+      "placeholder": "例如：查找發言最多的前 10 個成員、統計每天的訊息數量、找出包含「買房」關鍵字的訊息...",
+      "errorEmptyPrompt": "請輸入查詢需求",
+      "errorGenerate": "AI 產生失敗",
+      "errorTokenLimit": "模型輸出達到 token 上限，未能生成完整回覆（可能思考消耗了過多 token）",
+      "aiOutput": "AI 輸出",
+      "thinking": "思考中…",
+      "thinkingProcess": "思考過程",
+      "waitingAI": "等待 AI 回應...",
+      "defaultPromptPrivate": "請統計最近1年私聊中雙方各自的：訊息總數、訊息占比、活躍天數、日均訊息數（按活躍天計算）、首次發言時間、最近發言時間；依訊息總數降序顯示。",
+      "defaultPromptGroup": "請統計最近1年群聊中各成員的：訊息總數、訊息占比、活躍天數、日均訊息數（按活躍天計算）、文字訊息占比；顯示成員名稱並依訊息總數降序，返回前20名。"
+    },
+    "history": {
+      "title": "AI 產生紀錄",
+      "execute": "執行",
+      "empty": "暫無歷史紀錄",
+      "justNow": "剛才",
+      "minutesAgo": "{count} 分鐘前",
+      "hoursAgo": "{count} 小時前",
+      "today": "今天"
+    }
+  },
+  "assistant": {
+    "selector": {
+      "title": "選擇一個助手開始對話",
+      "heroTitlePrefix": "使用",
+      "heroTitleSuffix": "開始對話",
+      "subtitle": "每位助手都擅長不同分析任務，請選擇最符合需求的一位",
+      "noAssistants": "當前場景暫無可用助手",
+      "manage": "管理助手",
+      "addNew": "新增助手"
+    },
+    "config": {
+      "viewTitle": "檢視設定",
+      "createTitle": "新增助手",
+      "editTitle": "編輯助手",
+      "betaWarning": "目前仍為測試功能，設定邏輯後續可能調整，請先備份提示詞與相關設定。",
+      "tabs": {
+        "basic": "基本設定",
+        "tools": "工具管理"
+      },
+      "name": "名稱",
+      "systemPrompt": "系統提示詞",
+      "chatType": "適用聊天類型",
+      "chatTypeAll": "全部",
+      "chatTypeGroup": "群聊",
+      "chatTypePrivate": "私聊",
+      "locale": "適用語言",
+      "localeHint": "不選代表套用全部語言",
+      "presetQuestions": "預設問題",
+      "addQuestion": "新增問題...",
+      "coreTools": "核心工具",
+      "coreToolsHint": "基礎資料取得工具，始終啟用，無法關閉",
+      "analysisTools": "分析工具",
+      "analysisToolsHint": "按需開啟的分析能力，勾選後才會對 AI 可用",
+      "selectAll": "全選",
+      "deselectAll": "全不選",
+      "resetDefault": "還原預設",
+      "create": "建立"
+    },
+    "market": {
+      "title": "助手管理",
+      "tabs": {
+        "local": "本地助手",
+        "market": "助手市場"
+      },
+      "localHint": "管理已導入的助手，可配置或刪除",
+      "marketHint": "瀏覽助手市場，導入後即可使用和自由編輯",
+      "default": "預設",
+      "reimport": "重新導入",
+      "imported": "已導入",
+      "import": "導入",
+      "importing": "導入中...",
+      "importSuccess": "導入成功",
+      "importFailed": "導入失敗",
+      "viewConfig": "查看配置",
+      "duplicate": "複製",
+      "addAssistant": "新增助手",
+      "noLocal": "暫無已導入的助手",
+      "noCatalog": "暫無可用助手，請檢查網路連線",
+      "loading": "載入中...",
+      "loadFailed": "載入失敗，請檢查網路連線",
+      "retry": "重試"
+    },
+    "fallbackName": "助手",
+    "duplicateSuffix": "（副本）",
+    "upgrade": {
+      "title": "預設助手有新版本",
+      "message": "目前的預設助手來自舊版範本，且包含自訂內容。ChatLab 會先將它儲存為「{backupName}」，再切換到最新版本。",
+      "backupName": "{name}（舊版備份）",
+      "skipHint": "跳過後，目前的範本版本將不再提醒。",
+      "skip": "跳過",
+      "skipFailed": "跳過失敗",
+      "confirm": "備份並升級",
+      "success": "預設助手已升級",
+      "successDescription": "舊設定已儲存為「{name}」",
+      "failed": "升級失敗"
+    },
+    "toast": {
+      "loadFailed": "載入失敗",
+      "createSuccess": "建立成功",
+      "createFailed": "建立失敗",
+      "saveSuccess": "儲存成功",
+      "saveFailed": "儲存失敗",
+      "resetSuccess": "已還原預設",
+      "resetFailed": "恢復失敗",
+      "unknownError": "未知錯誤"
+    },
+    "builtinToolDesc": {
+      "get_chat_overview": "取得聊天概覽資訊",
+      "search_messages": "搜尋聊天訊息",
+      "deep_search_messages": "深度搜尋聊天訊息",
+      "get_recent_messages": "取得最近訊息",
+      "get_message_context": "取得訊息上下文",
+      "get_conversation_between": "取得兩人對話",
+      "get_members": "取得成員列表",
+      "get_schema": "查看資料表結構",
+      "get_member_stats": "取得成員統計",
+      "get_member_name_history": "取得成員改名歷史",
+      "get_time_stats": "取得時間統計",
+      "get_segment_messages": "取得段落訊息",
+      "get_segment_summaries": "取得段落摘要",
+      "message_type_breakdown": "訊息類型分佈",
+      "peak_chat_hours_by_member": "成員活躍時段",
+      "member_activity_trend": "成員活躍趨勢",
+      "silent_members": "沉默成員偵測",
+      "reply_interaction_ranking": "回覆互動排行",
+      "mutual_interaction_pairs": "互動好友配對",
+      "member_message_length_stats": "訊息長度統計",
+      "unanswered_messages": "未回覆訊息",
+      "daily_active_members": "每日活躍人數趨勢",
+      "conversation_initiator_stats": "話題發起者統計",
+      "activity_heatmap": "活躍度熱力圖",
+      "response_time_analysis": "回應時間分析",
+      "keyword_frequency": "高頻詞統計",
+      "render_chart": "生成動態圖表",
+      "semantic_search_current_chat": "檢索聊天歷史",
+      "resolve_chat_entities": "解析聯絡人和群聊",
+      "search_messages_globally": "跨對話搜尋訊息",
+      "get_cross_chat_message_context": "取得跨對話訊息上下文",
+      "get_cross_chat_overview": "取得跨對話概覽"
+    }
+  },
+  "skill": {
+    "market": {
+      "title": "技能管理",
+      "tabs": {
+        "local": "本地技能",
+        "market": "技能市場"
+      },
+      "localHint": "管理已導入的技能，可配置或刪除",
+      "marketHint": "瀏覽技能市場，導入後即可使用和自由編輯",
+      "reimport": "重新導入",
+      "imported": "已導入",
+      "import": "導入",
+      "importing": "導入中...",
+      "importSuccess": "導入成功",
+      "importFailed": "導入失敗",
+      "noLocal": "暫無已導入的技能",
+      "noCatalog": "暫無可用技能，請檢查網路連線",
+      "addSkill": "新建自定義技能",
+      "loading": "載入中...",
+      "loadFailed": "載入失敗，請檢查網路連線",
+      "retry": "重試"
+    },
+    "active": {
+      "label": "主動呼叫技能：{name}"
+    }
+  },
+  "lab": {
+    "toolTest": {
+      "coreTools": "核心工具",
+      "analysisTools": "分析工具",
+      "parameters": "參數",
+      "arrayPlaceholder": "多個值用逗號分隔",
+      "execute": "執行",
+      "cancel": "取消",
+      "elapsed": "耗時 {ms}ms",
+      "result": "執行結果",
+      "truncated": "結果過大，已截斷顯示。建議減小 limit 參數以獲取完整資料。"
+    }
+  }
+}

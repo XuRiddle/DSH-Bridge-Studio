@@ -1,0 +1,681 @@
+{
+  "title": "设置",
+  "tabs": {
+    "basic": "基础设置",
+    "navigation": "导航布局",
+    "ai": "AI 设置",
+    "aiConfig": "模型服务",
+    "aiDefaultModel": "默认模型",
+    "semanticIndex": "语义索引",
+    "chatPreferences": "对话偏好",
+    "aiPreprocess": "预处理",
+    "dataManage": "数据管理",
+    "storage": "存储管理",
+    "security": "安全",
+    "sessionManage": "会话索引",
+    "about": "关于",
+    "api": "自动化",
+    "apiSubTabs": {
+      "autoSync": "自动同步",
+      "apiService": "API 服务",
+      "mcp": "MCP"
+    }
+  },
+  "basic": {
+    "general": {
+      "title": "常规"
+    },
+    "preferences": {
+      "title": "偏好设置"
+    },
+    "language": {
+      "description": "选择软件显示语言"
+    },
+    "appearance": {
+      "title": "外观设置",
+      "themeMode": "主题模式",
+      "uiScale": "界面缩放",
+      "insightCardTheme": "洞察卡片配色",
+      "insightCardThemeOption": "配色 {index}",
+      "auto": "跟随系统",
+      "light": "浅色模式",
+      "dark": "深色模式"
+    },
+    "defaultTab": {
+      "description": "进入聊天对话后默认显示的页面",
+      "insights": "洞察",
+      "aiChat": "AI 对话",
+      "memory": "记忆"
+    },
+    "autoLaunch": {
+      "openAtLogin": "开机自启动",
+      "openAtLoginDesc": "系统启动时自动运行 ChatLab",
+      "devModeHint": "开发模式下不可用"
+    },
+    "closeBehavior": {
+      "label": "关闭主窗口时",
+      "background": "后台运行",
+      "quit": "退出应用"
+    },
+    "toolsPanel": {
+      "positionLabel": "快捷工具入口位置",
+      "positionDesc": "选择快捷工具面板的显示位置",
+      "positionSide": "右侧",
+      "positionHeader": "顶部"
+    },
+    "network": {
+      "title": "网络设置",
+      "proxyMode": "代理模式",
+      "proxyModeDesc": "访问网络时使用的代理方式",
+      "modeOff": "关闭",
+      "modeSystem": "跟随系统",
+      "modeManual": "手动配置",
+      "proxyAddress": "代理地址",
+      "proxyPlaceholder": "http://127.0.0.1:7890",
+      "proxyHelp": "支持 HTTP/HTTPS 代理，格式如：http://127.0.0.1:7890",
+      "testConnection": "测试连接",
+      "testing": "测试中...",
+      "connectionSuccess": "代理连接成功！",
+      "connectionFailed": "连接失败",
+      "enterProxyFirst": "请先输入代理地址",
+      "invalidProxyUrl": "请输入有效的代理地址，格式如 http://127.0.0.1:7890",
+      "onlyHttpSupported": "仅支持 http:// 或 https:// 协议",
+      "saveFailed": "保存失败"
+    }
+  },
+  "navigation": {
+    "title": "导航布局",
+    "description": "调整分析功能在侧边栏一级入口和足迹二级导航中的位置。更改仅在保存后生效。",
+    "invalidLayout": "已保存的导航布局无法读取，当前正在使用插件默认布局。保存或恢复默认后会替换无效配置。",
+    "loadFailed": "未能读取已保存的导航布局，当前仅临时显示插件默认布局。请刷新应用后重试；读取成功前不能保存或恢复默认。",
+    "primary": "一级入口",
+    "inGroup": "二级 · {group}",
+    "group": "二级导航组",
+    "hidden": "已隐藏",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "locationFor": "设置 {title} 的导航位置",
+    "unavailable": "插件不可用",
+    "emptyGroup": "该分组暂时没有导航项。",
+    "saved": "导航布局已保存",
+    "saveFailed": "导航布局保存失败",
+    "reset": "恢复默认",
+    "resetDone": "已恢复默认导航布局",
+    "resetFailed": "恢复默认导航布局失败",
+    "storageHint": "Desktop 与 CLI Web 共用 .chatlab 中的这份布局。"
+  },
+  "defaultModel": {
+    "title": "默认模型",
+    "noConfigs": "请先在「模型服务」中添加模型配置",
+    "selectProvider": "选择提供商",
+    "selectModel": "选择模型",
+    "assistantModel": {
+      "label": "默认助手模型",
+      "description": "用于 AI 对话、工具调用、SQL 助手、上下文压缩"
+    },
+    "fastModel": {
+      "label": "快速模型",
+      "description": "用于会话摘要生成，未配置时使用默认助手模型",
+      "followAssistant": "跟随默认助手模型"
+    }
+  },
+  "aiConfig": {
+    "title": "模型服务",
+    "defaultModel": "默认模型",
+    "empty": {
+      "title": "还没有配置 AI 服务",
+      "description": "添加一个配置开始使用 AI 功能"
+    },
+    "addConfig": "添加新服务",
+    "maxConfigs": "已达最大配置数量（10个）",
+    "modal": {
+      "addConfig": "添加新服务",
+      "editConfig": "编辑服务",
+      "localService": "本地服务",
+      "configName": "配置名称",
+      "optional": "（选填）",
+      "configNamePlaceholderPreset": "留空将使用服务商名称",
+      "configNamePlaceholderCustom": "留空将使用 API 端点地址",
+      "aiProvider": "AI 服务商",
+      "apiKeyPlaceholder": "输入你的 API Key",
+      "apiKeyPlaceholderEdit": "输入新的 API Key（留空保持原有）",
+      "apiKeyPlaceholderLocal": "本地服务通常不需要",
+      "apiKeyHintLocal": "如果服务设置了认证，在此输入",
+      "validate": "验证",
+      "validationSuccess": "连接验证成功",
+      "validationFailed": "连接验证失败",
+      "validationFailedTitle": "API 连接验证失败",
+      "saveAnywayHint": "验证未通过，配置信息可能有误。是否仍然保存？",
+      "saveAnyway": "仍然保存",
+      "validationError": "验证失败：",
+      "model": "模型",
+      "apiEndpoint": "API 地址",
+      "apiEndpointHint": "兼容 OpenAI 格式的 API 端点",
+      "resolvedUrl": "实际请求地址:",
+      "fetchModels": "从 API 获取",
+      "fetchModelsTitle": "浏览远程模型",
+      "fetchModelsLoading": "正在获取模型列表...",
+      "fetchModelsEmpty": "未获取到模型",
+      "fetchModelsError": "获取模型列表失败",
+      "fetchModelsCount": "共 {total} 个模型，当前显示 {shown} 个",
+      "modelAdded": "已添加",
+      "addAllModels": "全部添加",
+      "searchModels": "搜索模型...",
+      "apiEndpointOverrideHint": "默认地址已填入，可按需改为完整 URL",
+      "customService": "自定义服务",
+      "visitWebsite": "访问官网",
+      "getApiKey": "获取 API Key",
+      "presetService": "预设服务",
+      "thirdPartyService": "第三方服务",
+      "addCustomModel": "添加模型",
+      "deleteCustomModel": "删除选中",
+      "customModelId": "模型端点名",
+      "customModelIdHint": "API 调用时使用的模型标识符",
+      "customModelDisplayName": "显示名称",
+      "customModelDisplayNamePlaceholder": "自定义显示名",
+      "editModel": "编辑模型",
+      "contextWindow": "上下文窗口",
+      "contextWindowPlaceholder": "如 128000",
+      "contextWindowHint": "模型支持的最大上下文 token 数（用于上下文压缩）",
+      "contextWindowMissing": "未设置上下文窗口，将使用默认值，建议点击「编辑模型」手动填写",
+      "modelRequired": "至少添加一个模型才能保存",
+      "apiFormat": "API 接口类型",
+      "apiFormatOpenAI": "OpenAI Completions",
+      "apiFormatAnthropic": "Anthropic",
+      "apiFormatGemini": "Gemini",
+      "apiFormatOpenAIResponses": "OpenAI Responses"
+    },
+    "providerKind": {
+      "aggregator": "聚合",
+      "custom": "自定义"
+    }
+  },
+  "storage": {
+    "title": "本地存储管理",
+    "description": "管理 ChatLab 在本地存储的数据文件",
+    "dataLocation": {
+      "title": "数据目录位置",
+      "description": "自定义聊天数据库与向量库的存放位置",
+      "managedDescription": "此设置仅管理聊天数据库和向量库目录；AI 对话、缓存和日志仍保存在固定系统目录。",
+      "choose": "选择位置",
+      "applyPath": "应用",
+      "reset": "恢复默认",
+      "open": "打开",
+      "serverPathHint": "请输入运行 CLI 服务的机器可访问的绝对路径。",
+      "migrateHint": "检测到聊天数据库数据仍在旧位置，建议迁移至统一目录：",
+      "ignoreMigrateHint": "忽略",
+      "migrateAction": "一键迁移",
+      "restartTip": "切换目录后请重启应用，聊天数据库数据会按选择迁移",
+      "cliRestartTip": "切换目录后请重启 CLI 服务，聊天数据库数据会在服务启动前迁移",
+      "confirmTitle": "确认切换数据目录",
+      "confirmMessage": "您即将切换聊天数据库目录。选择迁移时，现有聊天数据库数据将复制到新目录。",
+      "newPath": "新目录路径",
+      "defaultPath": "默认位置",
+      "confirmWarning": "重启应用后，聊天数据库数据会迁移到新位置，旧目录将保留为备份。",
+      "cliConfirmWarning": "重启 CLI 服务后，聊天数据库数据会迁移到新位置，旧目录将保留为备份。请确保服务进程有读写权限。",
+      "pathRequired": "请输入数据目录路径",
+      "installDirForbidden": "不能将数据目录放在应用安装目录下，应用更新时该目录会被清空",
+      "cancel": "取消",
+      "confirm": "确认切换",
+      "migrationQueuedTitle": "数据迁移已登记",
+      "migrationSuccessMessage": "应用需要重启以使更改生效。",
+      "cliMigrationSuccessMessage": "请停止当前 CLI 服务并重新启动，迁移会在服务启动前执行。重启完成后再重新打开页面查看新目录。",
+      "relaunchNow": "立即重启",
+      "acknowledge": "知道了",
+      "cleanupNoticeTitle": "已切换到新的数据目录",
+      "cleanupNoticeDescription": "为避免数据丢失，原目录仍作为备份保留。请确认聊天记录完整后，再前往存储管理清理旧数据。",
+      "cleanupOldPath": "原数据目录",
+      "cleanupLater": "稍后处理",
+      "cleanupGoToStorage": "前往存储管理",
+      "cleanupTitle": "待清理的旧数据",
+      "cleanupDescription": "迁移前的数据目录仍作为备份保留。确认新目录中的聊天记录完整后，可手动删除。",
+      "cleanupDeleteAction": "删除旧数据",
+      "cleanupDeleteConfirmTitle": "永久删除旧数据？",
+      "cleanupDeleteConfirmDescription": "此操作无法恢复。请先确认新目录中的聊天记录完整，再删除以下原数据目录。",
+      "cleanupDeleteConfirmAction": "永久删除",
+      "cleanupDeleteFailed": "旧数据删除失败"
+    },
+    "openRootDir": "打开根目录",
+    "totalUsage": "总占用：",
+    "loading": "加载中...",
+    "files": "文件",
+    "notExist": "不存在",
+    "clear": "清理",
+    "open": "打开",
+    "cache": {
+      "databases": {
+        "name": "聊天记录数据库",
+        "description": "导入的聊天记录分析数据"
+      },
+      "ai": {
+        "name": "AI 对话数据库",
+        "description": "AI 对话历史和配置文件"
+      },
+      "statsCache": {
+        "name": "缓存数据",
+        "description": "聊天记录的统计缓存，清理后会自动重建"
+      },
+      "logs": {
+        "name": "日志文件",
+        "description": "软件的运行日志，包含导入、AI、错误等日志"
+      }
+    }
+  },
+  "ai": {
+    "session": {
+      "title": "会话索引设置",
+      "description": "会话索引将聊天记录按时间间隔自动分割为对话段落，便于AI分析和浏览",
+      "defaultThreshold": "默认分割间隔",
+      "thresholdUnit": "分钟",
+      "thresholdHelp": "超过该时间间隔的消息将被分到新的会话段落",
+      "generating": "正在生成",
+      "batchTitle": "批量生成索引",
+      "totalSessions": "共 {count} 个聊天",
+      "generatedCount": "已生成 {count} 个",
+      "notGeneratedCount": "未生成 {count} 个",
+      "loadingStatus": "加载中...",
+      "batchGenerate": "生成未索引",
+      "batchRegenerate": "全部重新生成",
+      "batchRegenerateConfirmTitle": "确认重新生成",
+      "batchRegenerateConfirmMessage": "此操作将清空所有已生成的 AI 摘要，并重新生成全部会话索引。",
+      "batchRegenerateConfirmWarning": "已有的摘要内容将被覆盖，此操作不可撤销。",
+      "summaryStrategy": "摘要详细程度",
+      "summaryStrategyHelp": "影响 AI 生成摘要时的详细程度",
+      "summaryBrief": "简要",
+      "summaryStandard": "标准"
+    },
+    "semanticIndex": {
+      "title": "语义索引",
+      "description": "用所选向量模型为聊天记录建立索引，启用后 AI 回答时可按语义检索相关历史片段作为依据。",
+      "vectorModel": "向量模型",
+      "selectModel": "选择向量模型",
+      "switchModel": "切换模型",
+      "noModelSelected": "未选择向量模型",
+      "modelModalTitle": "配置向量模型",
+      "modeLocal": "本地模型",
+      "modeApi": "API",
+      "recommended": "推荐",
+      "approxSize": "约 {mb} MB",
+      "modelDownloadSource": "模型下载源",
+      "downloadSourceOfficial": "Hugging Face 官方",
+      "downloadSourceMirror": "HF-Mirror 国内镜像",
+      "mirrorSourceHint": "HF-Mirror 是第三方公益镜像，适合中国大陆网络环境；模型文件将从 hf-mirror.com 下载。",
+      "localDownloadHint": "保存后自动下载模型，首次下载可能需要一些时间。",
+      "localRuntimeDownloadHint": "CLI Web 的本地模型运行组件约 370 MB；未预装时会在首次使用时自动安装。保存后还会下载所选模型。",
+      "apiTemplate": "服务模板",
+      "modelName": "模型名",
+      "apiKeySaved": "已保存，留空则不修改",
+      "apiKeyHint": "API Key 单独安全存储，配置文件只保存引用。",
+      "apiCostWarning": "API 模式可能产生服务商费用，请确认模型价格。",
+      "changeRebuildHint": "更换模型或 API 后，已启用对话需要重建索引。",
+      "modelDownloading": "正在下载模型，首次使用需要几分钟，请稍候…",
+      "runtimeInstalling": "正在安装本地模型运行组件，首次使用需要一些时间，请稍候…",
+      "modelError": "本地模型准备失败，建立索引时将重试。",
+      "searchMaxResults": {
+        "label": "单次检索片段数",
+        "hint": "AI 调用语义检索时默认返回的相关片段数（5-15）。AI 可按问题需要临时调高。"
+      },
+      "overview": "索引概览",
+      "enabledCount": "已启用 {count} 个对话",
+      "coverage": "覆盖率 {percent}%",
+      "buildPending": "建立待处理索引",
+      "cleanup": "清理未使用索引",
+      "cleanupConfirm": "将删除已停用对话和旧模型遗留的索引数据。此操作不会删除聊天记录。",
+      "configFirst": "请先配置向量模型",
+      "selectConversations": "选择对话",
+      "enabledSessions": "已启用对话",
+      "state": {
+        "completed": "已完成",
+        "building": "建立中",
+        "pending": "待建立",
+        "needsRebuild": "需要重建",
+        "failed": "失败",
+        "paused": "已暂停"
+      },
+      "action": {
+        "build": "建立索引",
+        "pause": "暂停",
+        "cancel": "取消",
+        "rebuild": "重建索引",
+        "remove": "移除"
+      },
+      "session": {
+        "statusLabel": "状态",
+        "notEnabled": "未启用",
+        "coverageLabel": "覆盖率",
+        "progressLabel": "建立进度",
+        "enableHint": "启用后，AI 可以在回答此对话相关问题时检索历史聊天片段。",
+        "configFirst": "启用前需要先在 设置 > AI > 语义索引 配置向量模型。",
+        "enable": "启用索引",
+        "buildVsEnable": "启用索引：让此对话进入语义检索范围；建立索引：开始读取全部消息生成向量，可能消耗本地算力或 API 额度。",
+        "retry": "重试",
+        "continue": "继续"
+      },
+      "picker": {
+        "title": "选择对话",
+        "all": "全部",
+        "group": "群聊",
+        "private": "私聊",
+        "searchPlaceholder": "按名称搜索",
+        "messages": "{count} 条消息",
+        "enabled": "已启用",
+        "selectedSummary": "已选择 {count} 个对话，约 {messages} 条消息",
+        "confirmRemoveTitle": "确认移除",
+        "confirmRemoveMessage": "这些对话的语义索引将被立即删除，不可恢复。"
+      }
+    }
+  },
+  "aiPrompt": {
+    "chatSettings": {
+      "title": "工具设置"
+    },
+    "exportSettings": {
+      "title": "导出设置"
+    },
+    "chatPreferences": {
+      "title": "对话偏好",
+      "enableAutoSkill": "AI 自主选择技能",
+      "enableAutoSkillDesc": "启用后，AI 会根据用户的问题自动匹配并激活合适的分析技能；关闭后仅在手动选择技能时生效",
+      "chartAutoMode": {
+        "title": "图表自动生成",
+        "description": "控制 AI 在没有手动选择绘图助手时使用图表的积极程度",
+        "explicit": "明确请求时",
+        "explicitHint": "只有你明确要求图表时，AI 才会生成图表。",
+        "suggest": "智能生成",
+        "suggestHint": "策略保守，仅在能明显帮助理解分析结果时生成图表。",
+        "aggressive": "积极生成",
+        "aggressiveHint": "AI 会更主动地在数据分析场景中生成图表。"
+      }
+    },
+    "maxMessages": {
+      "title": "发送条数限制",
+      "description": "每次提交给 AI 的最大消息数，数值越大 Token 消耗越多，分析也更准确（新手建议2000）"
+    },
+    "searchContext": {
+      "title": "搜索上下文窗口",
+      "description": "搜索命中消息时自动携带前后的对话上下文，帮助 AI 理解消息背景。设为 0 则不携带上下文",
+      "before": "前",
+      "after": "后"
+    },
+    "exportFormat": {
+      "title": "对话导出格式",
+      "description": "导出 AI 对话时使用的文件格式",
+      "txtLabel": "TXT"
+    },
+    "sqlExportFormat": {
+      "title": "SQL Lab 导出格式",
+      "description": "导出 SQL 查询结果时使用的文件格式"
+    }
+  },
+  "about": {
+    "title": "关于 ChatLab",
+    "description": "本地化的聊天记录分析工具，通过 SQL 和 AI Agent 回顾你的社交记忆。",
+    "version": "版本",
+    "checkUpdate": "检查更新",
+    "checking": "检查中...",
+    "upToDate": "已是最新版本",
+    "newVersionAvailable": "发现新版本 {version}",
+    "webUpdateHint": "请在终端运行 clb update 后重启服务。",
+    "updateCheckFailed": "检查更新失败：{error}",
+    "unknown": "未知",
+    "privacy": {
+      "title": "隐私设置",
+      "analytics": "匿名使用统计",
+      "analyticsDesc": "开启后，软件会发送匿名安装标识、版本、系统、运行方式、语言、粗略地区，以及导入平台和主要功能使用情况；不会发送聊天内容、联系人、文件名、路径、模型名称或密钥"
+    },
+    "developer": {
+      "title": "开发者选项",
+      "debugMode": "DEBUG 模式",
+      "debugModeDesc": "开启后，将显示调试面板和快捷调试工具，可用于查看数据库、运行测试工具，并记录更详细的调试日志。"
+    }
+  },
+  "aiPreprocess": {
+    "title": "聊天记录预处理",
+    "description": "在聊天记录发送给 AI 前进行预处理，节省 Token 并过滤噪音。原始数据不会被修改。",
+    "dataCleaning": "数据清洗",
+    "dataCleaningDesc": "自动清理 XML 卡片消息（如分享链接、小程序等），提取有效内容，大幅节省 Token。建议保持开启。",
+    "mergeConsecutive": "合并连续发言",
+    "mergeConsecutiveDesc": "同一人在短时间内的连续消息合并为一条",
+    "mergeWindow": "合并时间窗口（秒）",
+    "denoise": "智能去噪",
+    "denoiseDesc": "过滤纯语气词、纯表情、系统占位符（如 [图片]）等无意义消息",
+    "desensitize": "数据脱敏",
+    "desensitizeDesc": "根据规则将敏感信息（手机号、邮箱、证件号等）替换为占位符",
+    "desensitizeBuiltin": "预置规则",
+    "desensitizeResetBuiltin": "恢复默认",
+    "desensitizeCustom": "自定义规则",
+    "desensitizeAddCustom": "添加自定义规则",
+    "desensitizeRuleName": "规则名称",
+    "desensitizeRulePattern": "正则表达式",
+    "desensitizeRuleReplacement": "替换文本",
+    "desensitizeRuleAdd": "添加",
+    "desensitizeRuleInvalidRegex": "正则表达式语法错误",
+    "desensitizeRuleNamePlaceholder": "例如：员工工号",
+    "desensitizeRulePatternPlaceholder": "例如：EMP-\\d+",
+    "desensitizeRuleReplacementPlaceholder": "替换文本，如 [工号]",
+    "anonymizeNames": "昵称匿名化",
+    "anonymizeNamesDesc": "用编号（U1、U2…）替代真实昵称发送给 AI，减少幻觉并节省 Token",
+    "blacklist": "黑名单关键词",
+    "blacklistDesc": "包含以下任一关键词的消息将被整条过滤",
+    "blacklistPlaceholder": "输入关键词后按回车添加",
+    "blacklistAdd": "添加"
+  },
+  "desensitize": {
+    "groups": {
+      "credentials": "密码与 Token",
+      "credentials_desc": "API Key、Bearer Token 等凭据",
+      "global_contact": "通用联系方式",
+      "global_contact_desc": "邮箱等跨地区联系方式",
+      "global_financial": "通用金融信息",
+      "global_financial_desc": "信用卡等金融编号",
+      "global_network": "通用网络信息",
+      "global_network_desc": "URL、IP 地址等网络标识",
+      "region_cn": "中国大陆",
+      "region_cn_desc": "中国大陆电话、证件和银行卡等规则",
+      "region_us": "美国",
+      "region_us_desc": "美国电话、证件等规则",
+      "region_jp": "日本",
+      "region_jp_desc": "日本电话、个人编号等规则",
+      "region_kr": "韩国",
+      "region_kr_desc": "韩国电话、身份证号等规则"
+    },
+    "rules": {
+      "cn_phone": "中国手机号",
+      "cn_phone_desc": "1xx xxxx xxxx 格式的 11 位号码",
+      "cn_id_card": "中国身份证号",
+      "cn_id_card_desc": "18 位，末位可含 X",
+      "cn_bank_card": "中国银行卡号",
+      "cn_bank_card_desc": "16-19 位连续数字",
+      "cn_landline": "中国座机号",
+      "cn_landline_desc": "区号-号码，如 010-12345678",
+      "us_ssn": "美国社会安全号 (SSN)",
+      "us_ssn_desc": "XXX-XX-XXXX 格式",
+      "us_phone": "美国电话号码",
+      "us_phone_desc": "+1 (XXX) XXX-XXXX 格式",
+      "us_drivers_license": "美国驾照号",
+      "us_drivers_license_desc": "字母开头 + 7-8 位数字",
+      "jp_phone": "日本电话号码",
+      "jp_phone_desc": "0x0-XXXX-XXXX 格式",
+      "jp_my_number": "日本个人编号",
+      "jp_my_number_desc": "12 位数字（マイナンバー）",
+      "kr_phone": "韩国电话号码",
+      "kr_phone_desc": "01X-XXXX-XXXX 格式",
+      "kr_rrn": "韩国身份证号",
+      "kr_rrn_desc": "XXXXXX-XXXXXXX 格式（주민번호）",
+      "api_key_prefix": "API Key / Token（已知前缀）",
+      "api_key_prefix_desc": "sk-、ghp_、AKIA 等开头的长字符串",
+      "bearer_token": "Bearer Token",
+      "bearer_token_desc": "Bearer 后的授权令牌值",
+      "email": "邮箱地址",
+      "email_desc": "user{'@'}domain.com 标准格式",
+      "credit_card": "信用卡号",
+      "credit_card_desc": "Visa / MasterCard / AmEx 等卡号",
+      "ipv4": "IPv4 地址",
+      "ipv4_desc": "如 192.168.1.1",
+      "url": "URL 链接",
+      "url_desc": "http:// 或 https:// 开头的链接"
+    }
+  },
+  "api": {
+    "service": {
+      "title": "API 服务",
+      "enable": "启用 API 服务",
+      "enableDesc": "开启后，外部工具可通过 HTTP API 查询、导出和导入聊天数据。仅本机可访问 (127.0.0.1)",
+      "socket": "Unix 套接字",
+      "portInUseHint": "端口被占用，请在下方修改端口或关闭占用该端口的程序后重试"
+    },
+    "status": {
+      "running": "运行中",
+      "stopped": "已停止",
+      "starting": "启动中...",
+      "portInUse": "端口被占用",
+      "error": "启动失败"
+    },
+    "port": {
+      "title": "端口配置",
+      "label": "监听端口",
+      "desc": "API 服务监听的本地端口号（1024-65535）",
+      "edit": "修改",
+      "save": "保存",
+      "cancel": "取消"
+    },
+    "token": {
+      "title": "访问令牌",
+      "label": "Bearer Token",
+      "desc": "所有 API 请求需要在 Authorization 头中携带此 Token",
+      "noToken": "尚未生成 Token，请先启用服务",
+      "regenerate": "重新生成"
+    },
+    "dataSources": {
+      "title": "数据源",
+      "desc": "配置外部数据源 URL，ChatLab 将按设定间隔自动拉取并导入聊天数据。",
+      "empty": "暂无数据源",
+      "noSessions": "暂无导入会话，点击上方「管理导入会话」添加",
+      "disabled": "已暂停",
+      "every": "每",
+      "minutes": "分钟",
+      "lastSync": "上次同步",
+      "syncing": "同步中",
+      "messages": "条消息",
+      "addBtn": "添加数据源",
+      "form": {
+        "modalTitle": "添加数据源",
+        "name": "名称",
+        "namePlaceholder": "例如：我的聊天服务器",
+        "token": "访问令牌",
+        "tokenPlaceholder": "远程 API 的 Bearer Token",
+        "interval": "拉取间隔（分钟）",
+        "pullLimit": "每次拉取消息数",
+        "pullLimitPlaceholder": "默认 1000"
+      },
+      "discovery": {
+        "baseUrl": "服务器地址",
+        "baseUrlPlaceholder": "示例：http://127.0.0.1:2333/api/v1",
+        "found": "发现 {count} 个会话",
+        "search": "搜索",
+        "searchPlaceholder": "按会话名称搜索",
+        "selectAll": "全选",
+        "deselectAll": "取消全选",
+        "selectByType": "会话类型",
+        "typeAll": "全部",
+        "typePrivate": "私聊",
+        "typeGroup": "群聊",
+        "loadMore": "加载更多",
+        "subscribe": "订阅 {count} 个会话",
+        "messages": "条消息",
+        "error": "连接远程服务器失败",
+        "connectionCheckFailed": "无法连接到远程服务器，请检查地址和令牌是否正确"
+      },
+      "edit": {
+        "title": "修改配置",
+        "save": "保存",
+        "cancel": "取消",
+        "editSource": "修改配置",
+        "manageSessions": "管理订阅",
+        "subscribed": "已订阅"
+      },
+      "deleteConfirm": {
+        "title": "删除数据源",
+        "message": "确认删除数据源「{name}」？该数据源下的所有导入配置将被移除。已导入的本地对话不会被删除。"
+      },
+      "deleteSessionConfirm": {
+        "title": "删除订阅",
+        "message": "确认删除订阅「{name}」？",
+        "keepData": "仅删除订阅",
+        "deleteData": "同时删除导入的聊天"
+      }
+    },
+    "usage": {
+      "title": "使用说明",
+      "desc": "启用服务后，外部工具可通过 API 查询数据，或向 ChatLab 推送聊天记录。所有请求需携带 Bearer Token 认证。",
+      "authHint": "请求头示例：",
+      "docLink": "查看完整 API 文档"
+    }
+  },
+  "mcp": {
+    "overview": {
+      "title": "MCP 概述",
+      "description": "MCP 让 AI 助手直接查询你的聊天记录。支持会话发现、关键词搜索、成员统计、时间分布等操作。",
+      "toolCount": "{count} 个工具",
+      "resourceCount": "{count} 个资源",
+      "installHint": "安装 chatlab-cli 后，在 AI 客户端中添加以下配置即可使用："
+    },
+    "clients": {
+      "other": "通用"
+    },
+    "config": {
+      "title": "客户端配置",
+      "clientLabel": "MCP 客户端",
+      "copy": "复制",
+      "copied": "已复制",
+      "claudeHint": "将此配置添加到 ClaudeCode 的 MCP 配置中。",
+      "codexHint": "将此 TOML 配置添加到 ~/.codex/config.toml 文件中。",
+      "openclawHint": "将此配置添加到项目的 openclaw.json 文件中。",
+      "otherHint": "将此 JSON 配置添加到你的 MCP 客户端配置文件中。"
+    },
+    "tips": {
+      "title": "使用提示",
+      "dataDir": "MCP 服务器读取 ~/.chatlab/ 目录下的聊天数据，与桌面应用共享同一份数据。",
+      "readOnly": "所有操作均为只读，不会修改你的聊天记录。",
+      "nodeRequired": "npx 和 CLI 方式需要 Node.js 22.19 或更高版本。",
+      "docs": "详细文档请访问 docs.chatlab.fun。"
+    }
+  },
+  "security": {
+    "lock": {
+      "title": "应用锁",
+      "desc": "使用 4 位数字密码保护 ChatLab",
+      "statusOn": "已开启",
+      "statusOff": "未开启",
+      "disableBtn": "关闭应用锁",
+      "disableConfirm": "确定关闭应用锁？关闭后将删除当前密码。",
+      "manualLock": "立即锁定"
+    },
+    "password": {
+      "titleSetup": "设置 4 位密码并开启应用锁",
+      "titleChange": "修改密码",
+      "labelOld": "旧密码",
+      "labelNew": "输入新密码",
+      "labelConfirm": "确认新密码",
+      "btnEnable": "开启",
+      "errorInvalidPin": "密码必须是 4 位数字",
+      "errorMismatch": "两次输入的密码不一致",
+      "errorSameAsOld": "新密码不能与旧密码相同",
+      "errorFailed": "操作失败，请重试"
+    },
+    "autoLock": {
+      "title": "自动锁定",
+      "idleLabel": "闲置超时自动锁定",
+      "startupLabel": "启动时要求解锁"
+    },
+    "lockScreen": {
+      "titleLocked": "ChatLab 已锁定",
+      "placeholderPassword": "输入 4 位数字密码",
+      "btnUnlock": "解锁",
+      "verifying": "验证中...",
+      "errorService": "解锁失败，请重试",
+      "errorWrongPassword": "密码错误",
+      "errorTooManyAttempts": "尝试次数过多，请在 {seconds} 秒后重试"
+    }
+  }
+}

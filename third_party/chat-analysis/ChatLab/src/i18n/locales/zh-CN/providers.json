@@ -1,0 +1,38 @@
+{
+  "deepseek": {
+    "name": "DeepSeek"
+  },
+  "qwen": {
+    "name": "通义千问"
+  },
+  "gemini": {
+    "name": "Gemini"
+  },
+  "minimax": {
+    "name": "MiniMax"
+  },
+  "glm": {
+    "name": "GLM"
+  },
+  "kimi": {
+    "name": "Kimi"
+  },
+  "doubao": {
+    "name": "豆包"
+  },
+  "siliconflow": {
+    "name": "硅基流动"
+  },
+  "groq": {
+    "name": "Groq"
+  },
+  "openrouter": {
+    "name": "OpenRouter"
+  },
+  "xai": {
+    "name": "xAI"
+  },
+  "openai-compatible": {
+    "name": "第三方服务"
+  }
+}

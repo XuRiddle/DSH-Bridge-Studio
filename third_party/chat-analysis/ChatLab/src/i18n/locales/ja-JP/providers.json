@@ -1,0 +1,38 @@
+{
+  "deepseek": {
+    "name": "DeepSeek"
+  },
+  "qwen": {
+    "name": "通義千問"
+  },
+  "gemini": {
+    "name": "Gemini"
+  },
+  "minimax": {
+    "name": "MiniMax"
+  },
+  "glm": {
+    "name": "GLM"
+  },
+  "kimi": {
+    "name": "Kimi"
+  },
+  "doubao": {
+    "name": "豆包"
+  },
+  "siliconflow": {
+    "name": "SiliconFlow"
+  },
+  "groq": {
+    "name": "Groq"
+  },
+  "openrouter": {
+    "name": "OpenRouter"
+  },
+  "xai": {
+    "name": "xAI"
+  },
+  "openai-compatible": {
+    "name": "サードパーティ"
+  }
+}

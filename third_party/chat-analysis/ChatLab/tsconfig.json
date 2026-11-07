@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@electron/*": ["./apps/desktop/*"],
+      "@openchatlab/*": ["./packages/*"],
+      "chatlab-mcp": ["./packages/mcp-server/src"]
+    }
+  },
+  "files": [],
+  "references": [{ "path": "./tsconfig.node.json" }, { "path": "./apps/desktop/tsconfig.node.json" }]
+}

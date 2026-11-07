@@ -1,0 +1,13 @@
+{
+  "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
+  "compilerOptions": {
+    "composite": true,
+    "moduleResolution": "bundler",
+    "paths": {
+      "@openchatlab/*": ["./packages/*"],
+      "chatlab-mcp": ["./packages/mcp-server/src"]
+    }
+  },
+  "include": ["apps/cli/src/**/*.ts", "packages/**/*.ts"],
+  "exclude": ["**/node_modules/**", "**/dist/**", "**/bin/**", "**/*.test.ts", "**/*.spec.ts"]
+}

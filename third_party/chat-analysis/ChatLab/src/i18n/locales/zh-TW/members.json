@@ -1,0 +1,87 @@
+{
+  "ownerPrompt": {
+    "title": "你是誰？",
+    "subtitle": "選擇你在這個對話中的身分",
+    "description": "設定後你的訊息會顯示在聊天紀錄檢視器右側，AI 對話也能識別你的身分，分析更準確。同平台的其他對話會自動套用。",
+    "searchPlaceholder": "搜尋成員",
+    "noMatch": "沒有找到符合的成員",
+    "empty": "暫無成員資料",
+    "later": "稍後",
+    "notInConversation": "目前對話中沒有我",
+    "save": "儲存",
+    "clear": "清除目前選擇",
+    "saved": "已設定你的身分",
+    "appliedToOthers": "已自動套用到 {count} 個同平台對話",
+    "saveFailed": "設定身分失敗",
+    "currentOwner": "我是：{name}",
+    "choose": "選擇我是誰",
+    "change": "修改",
+    "helper": "設定後 AI 對話能識別你的身分，分析更準確"
+  },
+  "list": {
+    "title": "成員管理",
+    "description": "共 {count} 位成員，可為成員新增別名備註或移除成員",
+    "searchPlaceholder": "搜尋群暱稱、帳號名稱、ID 或別名",
+    "noMatch": "沒有找到符合的成員",
+    "empty": "暫無成員資料",
+    "table": {
+      "accountName": "帳號名稱",
+      "groupNickname": "群暱稱",
+      "messageCount": "訊息數",
+      "lastMessageTime": "最後發言",
+      "customAlias": "自訂別名",
+      "actions": "操作"
+    },
+    "aliasPlaceholder": "輸入後按 Enter 新增",
+    "delete": "刪除",
+    "deleteSelected": "刪除所選",
+    "mergeSelected": "合併所選",
+    "selectedCount": "已選 {count} 位成員",
+    "pagination": "顯示第 {start} - {end} 筆，共 {total} 位成員",
+    "tip": "提示：新增別名後，搜尋與 AI 分析時會更容易辨識聊天對象。",
+    "mergeModal": {
+      "title": "確認合併成員？",
+      "content": "將成員 {source}（{sourceCount} 則訊息）合併至 {target}（{targetCount} 則訊息）下。預設保留訊息較多一方的名稱。",
+      "hint": "合併後無法復原，被合併成員的訊息將全部歸屬至保留成員。",
+      "cancel": "取消",
+      "confirm": "確認合併"
+    },
+    "batchDeleteModal": {
+      "title": "確認批次刪除成員？",
+      "content": "即將刪除所選的 {count} 位成員及其 {messageCount} 則訊息，此操作無法復原。"
+    },
+    "modal": {
+      "title": "確認刪除成員？",
+      "content": "即將刪除成員 {name} 及其 {count} 則訊息，此操作不可復原。",
+      "cancel": "取消",
+      "confirm": "確認刪除"
+    }
+  },
+  "nicknameHistory": {
+    "note": "備註：QQ 舊版客戶端支援匯出 txt 聊天紀錄，該版本能取得較完整的暱稱變更紀錄",
+    "title": "暱稱變更紀錄",
+    "loading": "載入中...",
+    "hasChanges": "{count} 位成員曾修改過暱稱",
+    "noChanges": "暫無成員修改暱稱",
+    "current": "當前",
+    "empty": "該群組所有成員均未修改過暱稱",
+    "loadingText": "正在載入暱稱變更紀錄..."
+  },
+  "relationships": {
+    "loading": "正在分析 {'@'} 互動資料...",
+    "rankingTitle": "{'@'} 互動排行",
+    "rankModes": {
+      "mentioners": "主動 {'@'}",
+      "mentioned": "被 {'@'}"
+    },
+    "topMentionersDescription": "依主動 {'@'} 次數排序",
+    "topMentionedDescription": "依被 {'@'} 次數排序",
+    "times": "次",
+    "emptyTitle": "📱 {'@'} 互動分析",
+    "empty": "暫無 {'@'} 互動資料"
+  },
+  "private": {
+    "title": "對話成員",
+    "description": "共 {count} 位成員，可為成員新增別名備註用於搜尋和 AI 分析"
+  }
+}

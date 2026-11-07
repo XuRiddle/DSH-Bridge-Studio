@@ -1,0 +1,87 @@
+{
+  "ownerPrompt": {
+    "title": "あなたはどなたですか？",
+    "subtitle": "このチャットでのあなたの身元を選択してください",
+    "description": "設定するとあなたのメッセージがチャット履歴ビューアの右側に表示され、AI との会話でもあなた本人として認識され、分析がより正確になります。同じプラットフォームの他のチャットにも自動的に適用されます。",
+    "searchPlaceholder": "メンバーを検索",
+    "noMatch": "一致するメンバーが見つかりません",
+    "empty": "メンバーデータがありません",
+    "later": "後で",
+    "notInConversation": "この会話に私はいません",
+    "save": "保存",
+    "clear": "現在の選択をクリア",
+    "saved": "あなたの身元を設定しました",
+    "appliedToOthers": "同じプラットフォームの {count} 件のチャットに自動適用しました",
+    "saveFailed": "身元の設定に失敗しました",
+    "currentOwner": "私は：{name}",
+    "choose": "自分を選択",
+    "change": "変更",
+    "helper": "設定すると AI があなたを認識し、分析がより正確になります"
+  },
+  "list": {
+    "title": "メンバー管理",
+    "description": "全 {count} 名のメンバー。別名の追加やメンバーの削除ができます",
+    "searchPlaceholder": "グループニックネーム、アカウント名、ID、または別名で検索",
+    "noMatch": "一致するメンバーが見つかりません",
+    "empty": "メンバーデータがありません",
+    "table": {
+      "accountName": "アカウント名",
+      "groupNickname": "グループニックネーム",
+      "messageCount": "メッセージ数",
+      "lastMessageTime": "最終発言",
+      "customAlias": "カスタム別名",
+      "actions": "操作"
+    },
+    "aliasPlaceholder": "入力して Enter で追加",
+    "delete": "削除",
+    "deleteSelected": "選択項目を削除",
+    "mergeSelected": "選択を結合",
+    "selectedCount": "{count} 名を選択中",
+    "pagination": "{start} - {end} 件表示、全 {total} 名のメンバー",
+    "tip": "ヒント：別名を追加すると、チャット履歴の相手をより正確に識別できます。別名は検索や AI 分析で使用されます。",
+    "mergeModal": {
+      "title": "メンバーを結合しますか？",
+      "content": "{source}（{sourceCount} 件）を {target}（{targetCount} 件）へ結合します。結合後の名前は、メッセージ数が多い側を優先して保持します。",
+      "hint": "この操作は元に戻せません。結合される側のメッセージはすべて保持側に移動します。",
+      "cancel": "キャンセル",
+      "confirm": "結合を確認"
+    },
+    "batchDeleteModal": {
+      "title": "選択したメンバーを削除しますか？",
+      "content": "選択した {count} 名のメンバーと、その {messageCount} 件のメッセージを削除します。この操作は元に戻せません。"
+    },
+    "modal": {
+      "title": "メンバーを削除しますか？",
+      "content": "メンバー {name} とその {count} 件のメッセージを削除します。この操作は元に戻せません。",
+      "cancel": "キャンセル",
+      "confirm": "削除を確認"
+    }
+  },
+  "nicknameHistory": {
+    "note": "備考：QQ の旧バージョンクライアントはチャット履歴を txt 形式でエクスポートできます。この形式では最も正確なニックネーム変更履歴が取得できます",
+    "title": "ニックネーム変更履歴",
+    "loading": "読み込み中...",
+    "hasChanges": "{count} 名のメンバーがニックネームを変更しました",
+    "noChanges": "ニックネームを変更したメンバーはいません",
+    "current": "現在",
+    "empty": "このグループのすべてのメンバーはニックネームを変更していません",
+    "loadingText": "ニックネーム変更履歴を読み込み中..."
+  },
+  "relationships": {
+    "loading": "{'@'} インタラクションデータを分析中...",
+    "rankingTitle": "{'@'} インタラクションランキング",
+    "rankModes": {
+      "mentioners": "送った {'@'}",
+      "mentioned": "受け取った {'@'}"
+    },
+    "topMentionersDescription": "送った {'@'} の回数順",
+    "topMentionedDescription": "受け取った {'@'} の回数順",
+    "times": "回",
+    "emptyTitle": "📱 {'@'} インタラクション分析",
+    "empty": "{'@'} インタラクションデータがありません"
+  },
+  "private": {
+    "title": "会話メンバー",
+    "description": "全 {count} 名のメンバー。検索や AI 分析に使用する別名を追加できます"
+  }
+}

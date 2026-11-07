@@ -1,0 +1,150 @@
+{
+  "groupChat": {
+    "loading": "分析データを読み込み中...",
+    "loadError": "セッションデータを読み込めません"
+  },
+  "privateChat": {
+    "loading": "分析データを読み込み中...",
+    "loadError": "セッションデータを読み込めません"
+  },
+  "tabs": {
+    "overview": "概要",
+    "insights": "インサイト",
+    "ranking": "ランキング",
+    "aiChat": "AIチャット",
+    "memory": "メモリー",
+    "more": "その他",
+    "debug": "Debug"
+  },
+  "debug": {
+    "sqlTables": "SQLテーブル",
+    "basicTools": "基本ツール",
+    "tableBrowser": {
+      "chatDb": "チャット DB",
+      "aiDb": "AI会話 DB",
+      "rowCount": "{count} 行",
+      "page": "{current} / {total} ページ",
+      "refresh": "更新",
+      "noData": "データなし",
+      "editRow": "編集",
+      "deleteRow": "行を削除",
+      "confirmDelete": "この行を削除してもよろしいですか？",
+      "allConversations": "すべての会話",
+      "copyCell": "選択項目をコピー",
+      "copyRow": "行をコピー (JSON)",
+      "clearDebugContext": "デバッグコンテキストをクリア",
+      "confirmClearDebug": "すべてのメッセージの debug_context を削除しますか？この操作は取り消せません。"
+    }
+  },
+  "memory": {
+    "tabs": {
+      "records": "チャットメモリー"
+    }
+  },
+  "tooltip": {
+    "viewChatRecord": "チャット履歴を見る",
+    "semanticIndex": "セマンティックインデックス",
+    "incrementalImport": "追加インポート",
+    "memberManagement": "メンバー管理",
+    "more": "その他"
+  },
+  "incremental": {
+    "title": "チャット記録を追加",
+    "description": "「{name}」に追加するチャット履歴ファイルを選択してください。重複は自動で除外されます。",
+    "homeAutoImportHint": "ホーム画面で自動差分インポートを利用できるようになりました。新しいチャット履歴がある場合は、ホーム画面にドラッグ＆ドロップするだけで追加できます。",
+    "dropHint": "クリックして選択、またはファイルをここにドラッグ",
+    "analyzing": "ファイルを分析中...",
+    "totalInFile": "ファイル内のメッセージ数",
+    "newMessages": "新規メッセージ",
+    "duplicates": "重複メッセージ",
+    "noNewMessages": "新しいメッセージはありません。すべて取り込み済みです",
+    "importing": "インポート中...",
+    "import": "{count} 件を取り込む",
+    "success": "インポート成功",
+    "successDetail": "{count} 件の新しいメッセージを追加しました",
+    "failed": "インポートに失敗しました"
+  },
+  "subTabs": {
+    "insights": {
+      "typeAnalysis": "タイプ",
+      "timeAnalysis": "時間",
+      "topic": "トピック",
+      "relationship": "関係",
+      "journey": "歩み",
+      "languagePreference": "言語傾向"
+    },
+    "ranking": {
+      "overall": "総合ランキング",
+      "interaction": "交流ランキング",
+      "proximity": "近接度ランキング",
+      "keyword": "キーワード"
+    },
+    "quotes": {
+      "hotRepeat": "盛り上がった復唱",
+      "catchphrase": "口癖"
+    },
+    "member": {
+      "nicknameHistory": "ニックネーム変更履歴"
+    }
+  },
+  "overview": {
+    "messageTypeDistribution": "メッセージタイプ分布",
+    "memberDistribution": "メンバー別発言割合",
+    "others": "その他",
+    "memberComparison": "双方のメッセージ割合",
+    "statCards": {
+      "dailyAvgMessages": "1日あたりのメッセージ",
+      "messagesCount": "{count} 件",
+      "daysCount": "合計 {count} 日間",
+      "imageMessages": "画像メッセージ",
+      "imagesCount": "{count} 枚",
+      "peakHour": "最も活発な時間帯:",
+      "mostActiveWeekday": "最も活発な曜日",
+      "messagesOnDay": "{count} 件のメッセージ",
+      "weekendActivity": "週末の活発度",
+      "weekendRatio": "週末メッセージの割合",
+      "mostActiveDate": "最も活発な日",
+      "consecutiveStreak": "連続日数",
+      "daysStreak": "{count} 日間",
+      "longestStreak": "最長連続アクティブ",
+      "activityRate": "アクティブ率",
+      "activeDaysRatio": "メッセージのある日の割合",
+      "lateNightChat": "深夜チャット",
+      "lateNightRatio": "全メッセージの {ratio}%"
+    },
+    "dailyTrend": {
+      "title": "日別メッセージトレンド"
+    },
+    "identity": {
+      "privateChat": "プライベートチャット",
+      "groupChat": "グループチャット",
+      "totalMessages": "メッセージ総数",
+      "durationDays": "期間日数",
+      "activeDays": "アクティブ日数",
+      "dailyAvgMessages": "日平均メッセージ"
+    },
+    "tools": "よく使うツール"
+  },
+  "toolsPanel": {
+    "miniMode": "ミニモード",
+    "exitMini": "ミニモードを終了"
+  },
+  "messageExport": {
+    "title": "チャット記録をエクスポート",
+    "selectOutputDir": "保存先を選択",
+    "format": "形式"
+  },
+  "filter": {
+    "timeRange": "期間",
+    "allTime": "すべて",
+    "today": "今日",
+    "lastWeek": "過去7日間",
+    "lastMonth": "過去1ヶ月",
+    "last3Months": "過去3ヶ月",
+    "lastYear": "過去1年",
+    "customTime": "カスタム",
+    "exportSuccess": "エクスポートに成功しました",
+    "exportFailed": "エクスポートに失敗しました",
+    "exportPreparing": "エクスポート準備中..."
+  }
+}

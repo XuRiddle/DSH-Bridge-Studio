@@ -1,0 +1,538 @@
+{
+  "tab": {
+    "sqlLab": "SQL ラボ"
+  },
+  "chat": {
+    "scrollToBottom": "下へ移動",
+    "history": {
+      "loadEarlier": "以前の会話を読み込む"
+    },
+    "input": {
+      "placeholderWithSlash": "質問を入力、または / でスキル、{'@'} でメンバーを選択...",
+      "placeholderWithActiveSkill": "/{name} を選択済みです。具体的な質問を入力してください...",
+      "slashHint": "/ でスキルを選択",
+      "useSkill": "スキルを選ぶ",
+      "mentionHint": "{'@'} でメンバーを選択",
+      "mentionEmpty": "一致するメンバーがいません",
+      "mentionEmptyHint": "ニックネーム、別名、アカウントで検索できます",
+      "slashEmpty": "一致するスキルがありません",
+      "slashEmptyHint": "スキル管理を開いて内蔵スキルを読み込むか、カスタムスキルを作成してください",
+      "manageSkills": "スキルを管理",
+      "previewTagsLabel": "タグ",
+      "previewToolsLabel": "ツール",
+      "previewUnavailable": "プレビューできるスキルプロンプトがありません",
+      "quickAsk": "クイック質問",
+      "editQuickAsk": "クイック質問を編集",
+      "send": "送信",
+      "needMoreThanSkill": "スキルを選んだだけでは送信できません。具体的な質問を入力してください。",
+      "needQuestion": "質問を入力してから送信してください"
+    },
+    "fork": {
+      "success": "会話をフォークしました",
+      "failed": "会話のフォークに失敗しました"
+    },
+    "backgroundTask": {
+      "runningShort": "進行中",
+      "runningTitle": "AI がバックグラウンドで推論中です",
+      "runningDescription": "前の質問がまだ処理中です。完了を待つか、先に停止してください。",
+      "blockedAction": "現在の回答はまだ生成中です。完了を待つか、手動で停止してください。",
+      "return": "戻って確認"
+    },
+    "message": {
+      "copy": {
+        "tooltip": "Markdown をコピー",
+        "success": "Markdown をクリップボードにコピーしました",
+        "failed": "Markdown のコピーに失敗しました"
+      },
+      "process": {
+        "label": "実行過程",
+        "processing": "処理中",
+        "processed": "処理済み",
+        "duration": "所要時間 {duration}",
+        "working": "処理中",
+        "planning": "計画中",
+        "failed": "未完了",
+        "step": "{count} ステップ",
+        "steps": "{count} ステップ"
+      },
+      "toolResult": {
+        "view": "結果を表示",
+        "title": "AI に送信されたツール結果",
+        "copy": "結果をコピー",
+        "copySuccess": "ツール結果をコピーしました",
+        "copyFailed": "ツール結果のコピーに失敗しました",
+        "displayTruncated": "この履歴結果は切り詰められた版のみ保存されています。元のターンでは AI がより多くの内容を見ていた可能性があります。"
+      },
+      "edit": {
+        "tooltip": "編集して再生成",
+        "submit": "送信"
+      },
+      "fork": {
+        "tooltip": "ここから会話をフォーク"
+      },
+      "chart": {
+        "expand": "大きなチャートを開く",
+        "empty": "データがありません",
+        "rows": "{count} 行のデータ",
+        "truncated": "切り捨て済み"
+      },
+      "generating": "回答を作成中...",
+      "summary": {
+        "label": "コンテキスト要約",
+        "info": "以前の会話がコンテキスト節約のため要約に圧縮されました"
+      },
+      "plan": {
+        "label": "分析計画",
+        "evidenceNeeded": "必要な証拠",
+        "suggestedTools": "推奨ツール",
+        "successCriteria": "成功基準",
+        "noTools": "なし"
+      },
+      "think": {
+        "labels": {
+          "think": "思考",
+          "analysis": "分析",
+          "reasoning": "推論",
+          "reflection": "振り返り",
+          "planValidation": "計画を生成",
+          "other": "思考（{tag}）"
+        },
+        "loading": "思考中...",
+        "duration": "{seconds}秒"
+      },
+      "toolParams": {
+        "keywords": "キーワード",
+        "time": "時間",
+        "getMessages": "{count} 件のメッセージを取得",
+        "limit": "{count} 件に制限",
+        "contextWithMessages": "{msgCount} 件のメッセージの前後各 {contextSize} 件のコンテキスト",
+        "context": "前後各 {size} 件のコンテキスト",
+        "topMembers": "上位 {count} 名のメンバー",
+        "search": "検索",
+        "getMemberList": "メンバー一覧を取得",
+        "memberId": "メンバーID",
+        "timeStats": {
+          "hourly": "時間別",
+          "weekday": "曜日別",
+          "daily": "日別"
+        }
+      }
+    },
+    "thinking": {
+      "processingResult": "結果を整理中",
+      "called": "実行したツール:",
+      "analyzing": "問題を分析中...",
+      "compressing": "コンテキストを圧縮中...",
+      "toolProgress": {
+        "checking_capabilities": "検索機能を確認中",
+        "semantic_search": "セマンティック検索を実行中",
+        "keyword_search": "キーワード検索を実行中",
+        "assembling_evidence": "証拠を整理中"
+      }
+    },
+    "statusBar": {
+      "model": {
+        "notConfigured": "AI 未設定"
+      },
+      "agent": {
+        "label": "Agent",
+        "contextTokens": "コンテキスト",
+        "phase": {
+          "compressing": "圧縮中",
+          "preparing": "準備中",
+          "thinking": "思考中",
+          "tool_running": "ツール実行中",
+          "responding": "応答中",
+          "completed": "完了",
+          "aborted": "停止",
+          "error": "エラー"
+        },
+        "phaseShort": {
+          "compressing": "圧縮",
+          "preparing": "準備",
+          "thinking": "思考",
+          "tool_running": "ツール",
+          "responding": "生成",
+          "completed": "完了",
+          "aborted": "停止",
+          "error": "エラー"
+        }
+      },
+      "thinking": {
+        "title": "思考強度",
+        "tooltip": "モデルの思考強度を設定",
+        "level": {
+          "default": "デフォルト",
+          "off": "オフ",
+          "minimal": "極小",
+          "low": "低",
+          "medium": "中",
+          "high": "高",
+          "xhigh": "最大",
+          "auto": "自動"
+        }
+      },
+      "tokenUsageTitle": "累計 Token 使用量",
+      "cacheHit": "キャッシュヒット",
+      "export": {
+        "label": "エクスポート",
+        "title": "現在のチャットをエクスポート"
+      },
+      "log": {
+        "label": "ログ",
+        "title": "現在の AI ログファイルを開く",
+        "openFailed": "ログを開けませんでした",
+        "openFailedDesc": "しばらくしてから再度お試しください"
+      }
+    },
+    "conversation": {
+      "newChat": "新規チャット",
+      "newConversation": "新規チャット",
+      "empty": "履歴はありません",
+      "startNew": "新しいチャットを始める",
+      "titlePlaceholder": "タイトルを入力...",
+      "group": {
+        "last7Days": "過去 7 日間",
+        "last30Days": "過去 30 日間"
+      },
+      "rename": "名前を変更",
+      "copyId": "ID をコピー",
+      "delete": "削除",
+      "export": {
+        "createdAt": "作成日時",
+        "user": "ユーザー",
+        "assistant": "AI アシスタント",
+        "noMessages": "会話にメッセージがありません"
+      }
+    },
+    "error": {
+      "title": "処理に失敗しました",
+      "detail": "エラー詳細",
+      "viewDetail": "詳細を表示",
+      "requestUrl": "リクエストURL",
+      "statusCode": "ステータスコード",
+      "responseBody": "レスポンスボディ",
+      "responseHeaders": "レスポンスヘッダー",
+      "requestBody": "リクエストボディ",
+      "name": "エラー名",
+      "message": "エラーメッセージ",
+      "stack": "スタックトレース",
+      "cause": "エラー原因",
+      "provider": "プロバイダー",
+      "copyAll": "すべてコピー",
+      "copied": "クリップボードにコピーしました",
+      "unknown": "不明なエラー"
+    },
+    "evidence": {
+      "title": "根拠",
+      "query": "質問",
+      "criteria": "判定基準",
+      "empty": "明確な根拠は見つかりませんでした",
+      "totalSources": "全 {count} 件のソース",
+      "mode": {
+        "auto": "自動",
+        "hybrid": "セマンティック + キーワード",
+        "semantic": "セマンティック検索",
+        "keyword": "キーワード検索"
+      },
+      "group": {
+        "included": "根拠に算入",
+        "excluded": "除外",
+        "uncertain": "不確実"
+      },
+      "warning": {
+        "criteria_missing": "判定基準が未指定のため、グループ分けは保守的です",
+        "keywords_missing_for_hybrid": "キーワードが未指定のため、セマンティック検索のみに切り替えました",
+        "keywords_required_for_keyword_mode": "キーワードモードにはキーワードが必要です",
+        "semantic_unavailable": "セマンティックインデックスが利用できないため、キーワード検索を使用しました",
+        "keyword_unavailable": "キーワード検索が利用できません",
+        "semantic_partial": "セマンティック検索の結果が不完全な可能性があります"
+      }
+    },
+    "crossChatEvidence": {
+      "title": "チャット横断の根拠",
+      "query": "検索語",
+      "summary": "{sources} 件 · {sessions} チャット",
+      "sourceCount": "{count} 件",
+      "coverage": "候補チャット {scanned}/{candidates} 件を検索",
+      "partial": "結果は省略されています",
+      "empty": "表示できる参照メッセージがありません"
+    }
+  },
+  "global": {
+    "title": "AI チャット",
+    "subtitle": "連絡先やグループを横断してローカルのチャットを検索",
+    "empty": {
+      "title": "関係を選んで分析を始める",
+      "description": "連絡先やグループを選んで質問できます。誰と話したか忘れた話題は全体から検索できます。現在の質問に必要なローカルデータだけを読み取ります。"
+    },
+    "input": {
+      "placeholder": "質問を入力、または {'@'} で連絡先やグループを選択..."
+    },
+    "memory": {
+      "button": "メモリ",
+      "title": "長期メモリ",
+      "description": "会話をまたいで AI が利用する設定、本人の背景、関係性のメモリを管理します。",
+      "preferences": "設定",
+      "self": "自分について",
+      "entities": "連絡先とグループ",
+      "count": "{count} 件",
+      "empty": "メモリはまだありません。会話で AI に覚えるよう依頼できます。",
+      "add": "追加",
+      "createTitle": "メモリを追加",
+      "scopeLabel": "保存先: {scope}",
+      "selectEntity": "連絡先またはグループを選択",
+      "contentPlaceholder": "長期的に有効な設定または事実を入力",
+      "source": {
+        "user": "ユーザー確認済み",
+        "ai": "AI が生成"
+      },
+      "createdAt": "作成: {time}",
+      "updatedAt": "更新: {time}",
+      "viewSource": "元の会話を表示",
+      "sourceUnavailable": "参照元を利用できません",
+      "aiSourceWarning": "過去の分析メモです。使用前にチャットの根拠を再確認してください",
+      "clearCurrent": "現在の分類を消去",
+      "clearAll": "すべて消去",
+      "confirmDelete": "このメモリを削除しますか？",
+      "confirmClearView": "現在の分類にあるメモリをすべて消去しますか？",
+      "confirmClearAll": "長期メモリをすべて消去しますか？この操作は元に戻せません。",
+      "toast": {
+        "loadFailed": "メモリを読み込めませんでした",
+        "created": "メモリを追加しました",
+        "createFailed": "メモリを追加できませんでした",
+        "saved": "メモリを更新しました",
+        "saveFailed": "メモリを更新できませんでした",
+        "deleted": "メモリを削除しました",
+        "deleteFailed": "メモリを削除できませんでした",
+        "cleared": "メモリを消去しました",
+        "clearFailed": "メモリを消去できませんでした"
+      }
+    },
+    "entityPicker": {
+      "contacts": "連絡先",
+      "groups": "グループ",
+      "search": "名前を検索",
+      "loadFailed": "連絡先を読み込めませんでした",
+      "empty": "一致する結果がありません"
+    },
+    "toast": {
+      "loadFailed": "AI 会話を読み込めませんでした",
+      "renameFailed": "名前を変更できませんでした",
+      "deleteFailed": "削除できませんでした",
+      "busy": "別の AI 分析が実行中です"
+    }
+  },
+  "sqlLab": {
+    "editor": {
+      "errorEmptySQL": "SQL 文を入力してください",
+      "placeholder": "SQL クエリを入力...",
+      "tip": "ヒント：左側の列名をダブルクリックすると SQL に挿入できます",
+      "history": "履歴",
+      "generateAndRun": "生成して実行",
+      "switchToSQLMode": "SQL 入力モードに切り替え",
+      "switchToPromptMode": "Prompt 入力モードに切り替え",
+      "run": "実行"
+    },
+    "schema": {
+      "tables": "テーブル",
+      "doubleClickToInsert": "ダブルクリックで SQL に挿入",
+      "primaryKey": "主キー"
+    },
+    "result": {
+      "queryError": "クエリエラー",
+      "rows": "{count} 行",
+      "readableTime": "タイムスタンプを日付に変換",
+      "viewChat": "チャット履歴を見る",
+      "summarize": "要約する",
+      "pageSize": "表示件数",
+      "emptyResult": "クエリ結果が空です",
+      "initialState": "SQL 文を入力して実行すると結果が表示されます",
+      "initialHint": "読み取り専用クエリ（SELECT / WITH）のみ対応しています。速度向上のため LIMIT の指定をおすすめします",
+      "summaryTitle": "AI 結果サマリー",
+      "analyzing": "AI が結果を分析中...",
+      "errorSummary": "要約に失敗しました"
+    },
+    "generate": {
+      "placeholder": "例：発言数が最も多い上位10名のメンバーを検索、1日あたりのメッセージ数を集計、「旅行」というキーワードを含むメッセージを検索...",
+      "errorEmptyPrompt": "クエリ要件を入力してください",
+      "errorGenerate": "AI 生成に失敗しました",
+      "errorTokenLimit": "モデル出力がトークン上限に達し、完全な応答を生成できませんでした（思考にトークンを消費しすぎた可能性があります）",
+      "aiOutput": "AI 出力",
+      "thinking": "思考中…",
+      "thinkingProcess": "思考プロセス",
+      "waitingAI": "AI の応答待ち...",
+      "defaultPromptPrivate": "この個人チャットの直近1年間について、2人それぞれのメッセージ総数・割合・アクティブ日数・アクティブ日あたり平均件数・初回発言時刻・最終発言時刻を集計し、メッセージ総数の降順で表示してください。",
+      "defaultPromptGroup": "このグループチャットの直近1年間について、各メンバーのメッセージ総数・割合・アクティブ日数・アクティブ日あたり平均件数・テキスト比率を集計し、表示名付きでメッセージ総数の降順上位20名を返してください。"
+    },
+    "history": {
+      "title": "AI 生成履歴",
+      "execute": "実行",
+      "empty": "履歴はありません",
+      "justNow": "たった今",
+      "minutesAgo": "{count} 分前",
+      "hoursAgo": "{count} 時間前",
+      "today": "今日"
+    }
+  },
+  "assistant": {
+    "selector": {
+      "title": "アシスタントを選んでチャットを始めましょう",
+      "heroTitlePrefix": "",
+      "heroTitleSuffix": "と話しかける",
+      "subtitle": "各アシスタントは得意分野が異なります。目的に合うものを選んでください",
+      "noAssistants": "現在のシーンで利用可能なアシスタントはありません",
+      "manage": "アシスタント管理",
+      "addNew": "アシスタントを追加"
+    },
+    "config": {
+      "viewTitle": "設定を確認",
+      "createTitle": "アシスタントを作成",
+      "editTitle": "アシスタント設定",
+      "betaWarning": "現在はベータ版のため、設定仕様が今後変わる可能性があります。プロンプトや関連設定は控えを残してください。",
+      "tabs": {
+        "basic": "基本設定",
+        "tools": "ツール管理"
+      },
+      "name": "名前",
+      "systemPrompt": "システムプロンプト",
+      "chatType": "対応チャットタイプ",
+      "chatTypeAll": "すべて",
+      "chatTypeGroup": "グループチャット",
+      "chatTypePrivate": "個人チャット",
+      "locale": "対応言語",
+      "localeHint": "未選択なら全言語が対象です",
+      "presetQuestions": "プリセット質問",
+      "addQuestion": "質問を追加...",
+      "coreTools": "コアツール",
+      "coreToolsHint": "基本データ取得ツール、常に有効、無効化不可",
+      "analysisTools": "分析ツール",
+      "analysisToolsHint": "必要に応じて有効化。チェックしたツールのみ AI が利用可能",
+      "selectAll": "すべて選択",
+      "deselectAll": "すべて解除",
+      "resetDefault": "デフォルトに戻す",
+      "create": "作成"
+    },
+    "market": {
+      "title": "アシスタント管理",
+      "tabs": {
+        "local": "ローカル",
+        "market": "マーケット"
+      },
+      "localHint": "インポート済みのアシスタントを管理・設定・削除",
+      "marketHint": "アシスタントマーケットを閲覧し、インポートして使用・カスタマイズ",
+      "default": "デフォルト",
+      "reimport": "再インポート",
+      "imported": "インポート済み",
+      "import": "インポート",
+      "importing": "インポート中...",
+      "importSuccess": "インポート成功",
+      "importFailed": "インポート失敗",
+      "viewConfig": "設定を見る",
+      "duplicate": "複製",
+      "addAssistant": "アシスタントを追加",
+      "noLocal": "インポート済みのアシスタントはありません",
+      "noCatalog": "利用可能なアシスタントがありません。ネットワーク接続を確認してください",
+      "loading": "読み込み中...",
+      "loadFailed": "読み込みに失敗しました。ネットワーク接続を確認してください",
+      "retry": "再試行"
+    },
+    "fallbackName": "アシスタント",
+    "duplicateSuffix": "（コピー）",
+    "upgrade": {
+      "title": "デフォルトアシスタントを更新できます",
+      "message": "現在のデフォルトアシスタントは古いテンプレートを元にしており、カスタマイズが含まれています。ChatLab は「{backupName}」として保存してから最新版へ切り替えます。",
+      "backupName": "{name}（旧版バックアップ）",
+      "skipHint": "スキップすると、テンプレートが次に更新されるまで表示されません。",
+      "skip": "スキップ",
+      "skipFailed": "更新をスキップできませんでした",
+      "confirm": "バックアップして更新",
+      "success": "デフォルトアシスタントを更新しました",
+      "successDescription": "以前の設定を「{name}」として保存しました",
+      "failed": "更新に失敗しました"
+    },
+    "toast": {
+      "loadFailed": "読み込みに失敗しました",
+      "createSuccess": "作成しました",
+      "createFailed": "作成に失敗しました",
+      "saveSuccess": "保存しました",
+      "saveFailed": "保存に失敗しました",
+      "resetSuccess": "デフォルトに戻しました",
+      "resetFailed": "リセットに失敗しました",
+      "unknownError": "不明なエラー"
+    },
+    "builtinToolDesc": {
+      "get_chat_overview": "チャット概要情報を取得",
+      "search_messages": "チャットメッセージを検索",
+      "deep_search_messages": "チャットメッセージを深層検索",
+      "get_recent_messages": "最近のメッセージを取得",
+      "get_message_context": "メッセージのコンテキストを取得",
+      "get_conversation_between": "2人のやり取りを取得",
+      "get_members": "メンバー一覧を取得",
+      "get_schema": "データベーススキーマを確認",
+      "get_member_stats": "メンバー統計を取得",
+      "get_member_name_history": "メンバーの名前変更履歴を取得",
+      "get_time_stats": "時間統計を取得",
+      "get_segment_messages": "セグメントメッセージを取得",
+      "get_segment_summaries": "セグメント要約を取得",
+      "message_type_breakdown": "メッセージ種別分布",
+      "peak_chat_hours_by_member": "メンバー活動時間帯",
+      "member_activity_trend": "メンバー活動トレンド",
+      "silent_members": "沈黙メンバー検出",
+      "reply_interaction_ranking": "返信インタラクションランキング",
+      "mutual_interaction_pairs": "相互インタラクションペア",
+      "member_message_length_stats": "メッセージ長さ統計",
+      "unanswered_messages": "未返信メッセージ",
+      "daily_active_members": "日別アクティブ人数推移",
+      "conversation_initiator_stats": "話題開始者統計",
+      "activity_heatmap": "活性度ヒートマップ",
+      "response_time_analysis": "応答時間分析",
+      "keyword_frequency": "高頻度キーワード統計",
+      "render_chart": "動的チャート生成",
+      "semantic_search_current_chat": "チャット履歴を検索",
+      "resolve_chat_entities": "連絡先とグループを解決",
+      "search_messages_globally": "チャットを横断して検索",
+      "get_cross_chat_message_context": "チャット横断のメッセージ文脈を取得",
+      "get_cross_chat_overview": "チャット横断の概要を取得"
+    }
+  },
+  "skill": {
+    "market": {
+      "title": "スキル管理",
+      "tabs": {
+        "local": "ローカル",
+        "market": "マーケット"
+      },
+      "localHint": "インポート済みのスキルを管理・設定・削除",
+      "marketHint": "スキルマーケットを閲覧し、インポートして使用・カスタマイズ",
+      "reimport": "再インポート",
+      "imported": "インポート済み",
+      "import": "インポート",
+      "importing": "インポート中...",
+      "importSuccess": "インポート成功",
+      "importFailed": "インポート失敗",
+      "noLocal": "インポート済みのスキルはありません",
+      "noCatalog": "利用可能なスキルがありません。ネットワーク接続を確認してください",
+      "addSkill": "カスタムスキルを作成",
+      "loading": "読み込み中...",
+      "loadFailed": "読み込みに失敗しました。ネットワーク接続を確認してください",
+      "retry": "再試行"
+    },
+    "active": {
+      "label": "手動呼び出しスキル：{name}"
+    }
+  },
+  "lab": {
+    "toolTest": {
+      "coreTools": "コアツール",
+      "analysisTools": "分析ツール",
+      "parameters": "パラメータ",
+      "arrayPlaceholder": "カンマで区切って入力",
+      "execute": "実行",
+      "cancel": "キャンセル",
+      "elapsed": "所要時間 {ms}ms",
+      "result": "実行結果",
+      "truncated": "結果が大きすぎるため、切り捨てて表示しています。limit パラメータを小さくしてください。"
+    }
+  }
+}

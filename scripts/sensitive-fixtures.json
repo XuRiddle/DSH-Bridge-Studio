@@ -2,5 +2,9 @@
   "plugins/dsh-im/test/outbound-artifact.test.mjs": {
     "sha256": "81fa64a5843eeaf9329427f36a625ae8a86fe9997059933cdf9d8a92ca8f9baf",
     "reason": "Unmodified upstream test fixture intentionally containing a synthetic token pattern; exact live credential matching is never exempt."
+  },
+  "third_party/chat-analysis/WeLink/docs/ai-analysis.md": {
+    "sha256": "3da80e3d70a35530ad95ae27f1f51e8cdf5245348b5c4660154306c418a3661d",
+    "reason": "Unmodified WeLink 2d7309d documentation shows a literal MIIE... PEM placeholder in an example schema. Exact live credential matching remains mandatory."
   }
 }

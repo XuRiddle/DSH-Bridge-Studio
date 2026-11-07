@@ -1,0 +1,150 @@
+{
+  "groupChat": {
+    "loading": "載入分析資料...",
+    "loadError": "無法載入聊天資料"
+  },
+  "privateChat": {
+    "loading": "載入分析資料...",
+    "loadError": "無法載入聊天資料"
+  },
+  "tabs": {
+    "overview": "總覽",
+    "insights": "洞察",
+    "ranking": "榜單",
+    "aiChat": "AI 對話",
+    "memory": "記憶",
+    "more": "更多",
+    "debug": "Debug"
+  },
+  "debug": {
+    "sqlTables": "SQL 表格",
+    "basicTools": "基礎工具",
+    "tableBrowser": {
+      "chatDb": "聊天記錄 DB",
+      "aiDb": "AI 對話 DB",
+      "rowCount": "共 {count} 行",
+      "page": "第 {current} / {total} 頁",
+      "refresh": "重新整理",
+      "noData": "暫無資料",
+      "editRow": "編輯",
+      "deleteRow": "刪除行",
+      "confirmDelete": "確認刪除這行資料？",
+      "allConversations": "全部對話",
+      "copyCell": "複製選取項",
+      "copyRow": "複製整行 (JSON)",
+      "clearDebugContext": "清除 Debug 上下文",
+      "confirmClearDebug": "確認清除所有訊息的 debug_context 資料？此操作不可撤銷。"
+    }
+  },
+  "memory": {
+    "tabs": {
+      "records": "聊天記憶"
+    }
+  },
+  "tooltip": {
+    "viewChatRecord": "查看聊天紀錄",
+    "semanticIndex": "語意索引",
+    "incrementalImport": "追加匯入",
+    "memberManagement": "成員管理",
+    "more": "更多"
+  },
+  "incremental": {
+    "title": "新增聊天紀錄",
+    "description": "選擇要加入「{name}」的聊天紀錄檔案，系統會自動排除重複內容。",
+    "homeAutoImportHint": "現在首頁已支援自動增量匯入，有新的聊天紀錄時，直接將新的聊天紀錄拖曳到首頁即可。",
+    "dropHint": "點擊選擇或拖曳檔案到此處",
+    "analyzing": "正在分析檔案...",
+    "totalInFile": "檔案訊息數",
+    "newMessages": "新增訊息",
+    "duplicates": "重複訊息",
+    "noNewMessages": "檔案中沒有新訊息，所有訊息都已存在",
+    "importing": "正在匯入...",
+    "import": "匯入 {count} 則訊息",
+    "success": "匯入成功",
+    "successDetail": "已新增 {count} 則新訊息",
+    "failed": "匯入失敗"
+  },
+  "subTabs": {
+    "insights": {
+      "typeAnalysis": "類型",
+      "timeAnalysis": "時間",
+      "topic": "話題",
+      "relationship": "關係",
+      "journey": "歷程",
+      "languagePreference": "語言偏好"
+    },
+    "ranking": {
+      "overall": "總榜單",
+      "interaction": "互動排行",
+      "proximity": "鄰近度排行",
+      "keyword": "關鍵字"
+    },
+    "quotes": {
+      "hotRepeat": "熱門複讀",
+      "catchphrase": "口頭禪"
+    },
+    "member": {
+      "nicknameHistory": "暱稱變更"
+    }
+  },
+  "overview": {
+    "messageTypeDistribution": "訊息類型分佈",
+    "memberDistribution": "成員訊息占比",
+    "others": "其他人",
+    "memberComparison": "雙方訊息佔比",
+    "statCards": {
+      "dailyAvgMessages": "日均訊息",
+      "messagesCount": "{count} 條",
+      "daysCount": "共 {count} 天",
+      "imageMessages": "圖片訊息",
+      "imagesCount": "{count} 張",
+      "peakHour": "最活躍時段：",
+      "mostActiveWeekday": "最活躍星期",
+      "messagesOnDay": "{count} 條訊息",
+      "weekendActivity": "週末活躍度",
+      "weekendRatio": "週末訊息佔比",
+      "mostActiveDate": "最活躍日期",
+      "consecutiveStreak": "連續活躍",
+      "daysStreak": "{count} 天",
+      "longestStreak": "最長連續活躍",
+      "activityRate": "活躍率",
+      "activeDaysRatio": "有訊息的天數佔比",
+      "lateNightChat": "深夜聊天",
+      "lateNightRatio": "佔總訊息 {ratio}%"
+    },
+    "dailyTrend": {
+      "title": "每日訊息趨勢"
+    },
+    "identity": {
+      "privateChat": "私聊",
+      "groupChat": "群聊",
+      "totalMessages": "訊息總數",
+      "durationDays": "跨度天數",
+      "activeDays": "活躍天數",
+      "dailyAvgMessages": "日均訊息"
+    },
+    "tools": "常用工具"
+  },
+  "toolsPanel": {
+    "miniMode": "迷你模式",
+    "exitMini": "退出迷你模式"
+  },
+  "messageExport": {
+    "title": "匯出聊天紀錄",
+    "selectOutputDir": "選擇儲存目錄",
+    "format": "格式"
+  },
+  "filter": {
+    "timeRange": "時間範圍",
+    "allTime": "全部",
+    "today": "今天",
+    "lastWeek": "近7天",
+    "lastMonth": "近1個月",
+    "last3Months": "近3個月",
+    "lastYear": "近1年",
+    "customTime": "自訂",
+    "exportSuccess": "匯出成功",
+    "exportFailed": "匯出失敗",
+    "exportPreparing": "正在準備匯出..."
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "brand": "ChatLab",
+  "newAnalysis": "分析新对话",
+  "relationships": "关系",
+  "insight": "足迹",
+  "manage": "管理",
+  "noRecords": "暂无记录",
+  "sessionLoadFailed": "会话列表加载失败",
+  "searchPlaceholder": "搜索对话名称",
+  "noSearchResult": "未找到匹配的聊天记录",
+  "contextMenu": {
+    "rename": "重命名",
+    "pin": "置顶",
+    "unpin": "取消置顶",
+    "copyId": "复制 ID",
+    "delete": "删除"
+  },
+  "renameModal": {
+    "title": "重命名",
+    "placeholder": "请输入新名称"
+  },
+  "deleteModal": {
+    "title": "确认删除",
+    "message": "确定要删除聊天记录 \"{name}\" 吗？此操作无法撤销。"
+  },
+  "updateNotice": {
+    "tag": "New",
+    "title": "发现新版本",
+    "message": "最新版本是 v{version}。",
+    "desktopHint": "点击立即更新后，ChatLab 会开始检查并下载桌面端更新。",
+    "cliHint": "请在终端运行以下命令更新 CLI，更新后重启服务。",
+    "updateNow": "立即更新",
+    "later": "稍后"
+  },
+  "filter": {
+    "all": "全部",
+    "private": "私聊",
+    "group": "群聊"
+  },
+  "sort": {
+    "importedAt": "导入时间",
+    "lastMessageTs": "最近对话",
+    "messageCount": "消息数量"
+  },
+  "tooltip": {
+    "search": "搜索聊天记录",
+    "sort": "排序"
+  },
+  "sessionInfo": "{count} 条消息",
+  "footer": {
+    "settings": "设置"
+  }
+}

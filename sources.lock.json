@@ -67,6 +67,30 @@
       "version": "4.18.28",
       "license": "Limited Redistribution License for NapCat",
       "kind": "local-runtime-only"
+    },
+    {
+      "name": "ChatLab",
+      "directory": "third_party/chat-analysis/ChatLab",
+      "url": "https://github.com/ChatLab/ChatLab",
+      "commit": "c258a139d323e0743ff06d82d915a726d1c2a733",
+      "license": "AGPL-3.0",
+      "kind": "source-snapshot"
+    },
+    {
+      "name": "WeLink",
+      "directory": "third_party/chat-analysis/WeLink",
+      "url": "https://github.com/runzhliu/welink",
+      "commit": "2d7309d9cbb9cce3d8d65918f3427b468e48915e",
+      "license": "AGPL-3.0",
+      "kind": "source-snapshot"
+    },
+    {
+      "name": "wechat-chat-analyzer",
+      "directory": "third_party/chat-analysis/wechat-chat-analyzer",
+      "url": "https://github.com/UniUni2000/wechat-chat-analyzer",
+      "commit": "0bd27551ca686104d10e1ec7f296c9d7895eb4e0",
+      "license": "MIT",
+      "kind": "source-snapshot"
     }
   ]
 }

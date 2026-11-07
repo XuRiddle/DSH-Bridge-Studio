@@ -81,7 +81,7 @@ export class ExportManager {
     await this.ready;
     if (!['qq', 'wechat'].includes(body.channel)) throw new Error('导出渠道无效。');
     if (body.channel === 'wechat') await this.reconcileWechat();
-    const id = crypto.randomUUID(), job = { id, channel: body.channel, status: 'pending', progress: null, message: '正在准备导出', createdAt: new Date().toISOString() };
+    const id = crypto.randomUUID(), job = { id, channel: body.channel, account: body.account, contactId: body.contactId, status: 'pending', progress: null, message: '正在准备导出', createdAt: new Date().toISOString() };
     if (body.channel === 'qq') {
       const info = await this.qce('/api/system/info');
       if (info.mode !== 'plugin' || !info.napcat?.online || String(info.napcat.selfInfo?.uin) !== body.account || body.account !== this.qqAccount) throw new Error('QQ 登录账号已变化，请重新读取联系人后导出。');

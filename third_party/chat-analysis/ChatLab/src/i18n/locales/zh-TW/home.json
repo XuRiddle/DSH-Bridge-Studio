@@ -1,0 +1,168 @@
+{
+  "tagline": "探索新的聊天記憶",
+  "tabs": {
+    "file": "檔案匯入",
+    "api": "API 匯入",
+    "cli": "命令列匯入",
+    "autoSyncTitle": "自動同步",
+    "autoSyncDescription": "由 ChatLab 定期從外部資料來源拉取新增聊天記錄。",
+    "autoSyncButton": "設定自動同步",
+    "apiPushTitle": "API 推送",
+    "apiPushDescription": "讓第三方工具、外掛或腳本透過本機 API 主動寫入。",
+    "apiPushButton": "設定 API 服務",
+    "agentImportTitle": "使用 AI Agent 匯入",
+    "agentImportDescription": "安裝官方 Skill，使用 Skill 自動匯入聊天記錄。",
+    "manualCliTitle": "手動使用 CLI",
+    "manualCliDescription": "適合終端操作、批次腳本與可重複的自動化流程。",
+    "copyCommand": "複製命令",
+    "viewDocs": "查看文件"
+  },
+  "import": {
+    "dropHint": "鬆開滑鼠匯入檔案",
+    "clickHint": "點一下選擇，或直接拖曳聊天紀錄匯入",
+    "multipleHint": "支援同時選擇或拖曳多個檔案",
+    "selectFiles": "選擇聊天紀錄檔案",
+    "selectFolder": "選擇匯出資料夾",
+    "importFolder": "匯入資料夾",
+    "chatRecords": "聊天紀錄",
+    "allFiles": "所有檔案",
+    "progress": {
+      "detecting": "正在偵測格式...",
+      "reading": "正在讀取檔案...",
+      "parsing": "正在解析訊息...",
+      "saving": "正在寫入資料庫...",
+      "indexing": "正在建立搜尋索引...",
+      "done": "匯入完成",
+      "error": "匯入中斷"
+    },
+    "processed": "已處理 {count} 則訊息",
+    "viewLog": "檢視匯入日誌",
+    "cannotReadPath": "無法讀取檔案路徑",
+    "viewConversionGuide": "查看轉換指南",
+    "errors": {
+      "no_file_selected": "未選擇檔案",
+      "import_failed": "匯入失敗",
+      "import_in_progress": "已有匯入工作正在進行，請稍後再試",
+      "unrecognized_format": "無法識別的檔案格式",
+      "unrecognizedFormatHint": "TXT、JSON 只是檔案類型，內容仍需符合 ChatLab 支援的聊天記錄格式。你可以手動選擇格式，或參考指南使用 AI 轉換為 ChatLab 標準格式。",
+      "no_messages": "未解析到任何訊息，請檢查檔案格式是否正確",
+      "no_chat_selected": "未選擇聊天",
+      "archive_single_file_required": "壓縮檔需要單獨選擇並匯入",
+      "archive_unsupported": "暫不支援此壓縮檔格式",
+      "archive_encrypted": "不支援加密壓縮檔",
+      "archive_corrupt": "壓縮檔已損壞或內容不完整",
+      "archive_unsafe_path": "壓縮檔包含不安全的檔案路徑",
+      "archive_limit_exceeded": "壓縮檔超過安全處理限制",
+      "google_chat_structure_not_found": "未找到 Google Chat 匯出資料",
+      "google_chat_conversation_incomplete": "Google Chat 會話檔案不完整",
+      "import_source_not_found": "匯入來源已不存在，請重新選擇壓縮檔",
+      "import_source_expired": "匯入來源已過期，請重新選擇壓縮檔",
+      "actionHint": "你還可以嘗試下方手動匹配或查看日誌："
+    },
+    "diagnostics": {
+      "format": "偵測格式：",
+      "received": "收到訊息：",
+      "written": " / 寫入：",
+      "skipped": " / 跳過："
+    },
+    "outcome": {
+      "created": "已建立新會話",
+      "ambiguous": "找到多個可能的既有會話，因此未自動合併並建立了新會話",
+      "incremental": "已增量匯入 {newCount} 則訊息，略過 {duplicateCount} 則重複訊息",
+      "unchanged": "內容已匯入，沒有新增訊息"
+    },
+    "batch": {
+      "importing": "批次匯入中",
+      "progressCount": "第 {current} / {total} 個",
+      "cancel": "取消匯入",
+      "waiting": "等待中",
+      "skipped": "已跳過",
+      "success": "匯入成功",
+      "created": "已建立新會話",
+      "ambiguous": "候選會話不唯一，已建立新會話",
+      "incremental": "新增 {newCount} 則，略過 {duplicateCount} 則重複訊息",
+      "unchanged": "內容已匯入，無新增訊息",
+      "completed": "批次匯入完成",
+      "summary": "成功 {success} 個，失敗 {failed} 個，跳過 {cancelled} 個",
+      "view": "檢視"
+    },
+    "options": {
+      "mergeImport": "合併匯入",
+      "mergeImportHint": "勾選後，多個檔案會合併成同一份聊天紀錄"
+    },
+    "merge": {
+      "importing": "正在合併",
+      "parsing": "正在解析檔案...",
+      "merging": "正在合併訊息...",
+      "completed": "合併完成",
+      "completedHint": "{count} 個檔案已合併",
+      "messageCount": "{count} 條訊息",
+      "failed": "合併失敗"
+    }
+  },
+  "demo": {
+    "viewExample": "查看示例 Demo",
+    "downloading": "正在下載示例資料...",
+    "importing": "正在匯入示例資料...",
+    "failed": "示例資料載入失敗，請確認網路連線後重試"
+  },
+  "migration": {
+    "title": "資料庫需要更新",
+    "description": "偵測到 {count} 個資料庫需要升級以支援新功能。",
+    "note": "更新通常只需幾秒鐘，不會遺失任何資料。",
+    "upgradeContent": "本次升級內容：",
+    "upgradeNow": "立即升級",
+    "upgrading": "正在升級...",
+    "failed": "遷移失敗",
+    "partialFailed": "部分資料庫升級失敗",
+    "errorHint": "這通常是因為資料庫檔案損壞。建議在側邊欄中刪除失敗的會話，然後重新匯入。",
+    "close": "關閉",
+    "retry": "重試"
+  },
+  "chatSelector": {
+    "title": "選擇要匯入的聊天",
+    "scanning": "正在掃描聊天列表...",
+    "scanFailed": "掃描失敗",
+    "selectAll": "全選",
+    "chatCount": "共 {count} 個聊天",
+    "selected": "已選 {count} 個",
+    "messageCount": "{count} 條訊息",
+    "memberCount": "{count} 位成員",
+    "empty": "空會話",
+    "import": "匯入 ({count})",
+    "noChats": "未發現任何聊天"
+  },
+  "formatSelector": {
+    "title": "選擇聊天記錄格式",
+    "hint": "無法自動識別此檔案的格式，請手動選擇對應的聊天記錄格式。",
+    "manualSelect": "手動選擇格式",
+    "confirm": "使用此格式匯入"
+  },
+  "quickStart": {
+    "export": "新手引導"
+  },
+  "footer": {
+    "website": "官網",
+    "terms": "使用條款"
+  },
+  "changelog": {
+    "title": "更新紀錄",
+    "subtitle": "查看所有版本更新內容",
+    "latest": "最新版本",
+    "current": "目前版本",
+    "total": "共 {count} 個版本",
+    "close": "關閉",
+    "disableAutoOpen": "更新後不再自動顯示",
+    "loadError": "載入更新紀錄失敗",
+    "retry": "重試",
+    "types": {
+      "feat": "新功能",
+      "fix": "問題修復",
+      "refactor": "重構優化",
+      "docs": "文件更新",
+      "chore": "其他優化",
+      "style": "樣式優化",
+      "ci": "CI/建置"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+# 服务器部署用：官网 (welink.click) + Demo (demo.welink.click)
+#
+# 镜像在本地构建后推送到 Docker Hub，服务器只做 pull + up，无需在服务器上编译。
+#
+# 本地（开发机）：
+#   make server-push      # 构建三个镜像并推送到 Docker Hub
+#
+# 服务器（首次 / 更新）：
+#   git clone https://github.com/runzhliu/welink && cd welink
+#   make server-up        # 拉取最新镜像并启动
+#   make server-pull      # 后续更新：git pull + docker pull + restart
+#
+# 前提：
+#   - 证书已在 /etc/letsencrypt/live/welink.click/{fullchain,privkey}.pem
+#   - Nginx 访问日志持久化在 /var/log/welink/nginx，供 GoAccess 统计
+#   - 如需访问 /_stats/，先在 deploy/nginx-auth/htpasswd 写入 Basic Auth 账号密码
+
+services:
+  # ── 官网 nginx（welink.click + demo.welink.click 反向代理）────────────────
+  website:
+    image: runzhliu/welink-website:latest
+    container_name: welink-website
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt/live/welink.click/fullchain.pem:/etc/certs/fullchain.pem:ro
+      - /etc/letsencrypt/live/welink.click/privkey.pem:/etc/certs/privkey.pem:ro
+      - ./docs/nginx/default.conf:/etc/nginx/templates/default.conf:ro
+      - ./docs/nginx/http-only.conf:/etc/nginx/templates/http-only.conf:ro
+      - ./deploy/nginx-auth:/etc/nginx/auth:ro
+      - /var/log/welink/nginx:/var/log/nginx
+      - /var/log/welink/goaccess:/var/www/goaccess:ro
+    restart: unless-stopped
+    depends_on:
+      - demo-frontend
+    networks:
+      - welink-net
+
+  # ── Demo 前端（demo.welink.click → 此容器 → demo-backend）────────────────
+  demo-frontend:
+    image: runzhliu/welink-frontend:latest
+    container_name: welink-frontend-demo
+    restart: unless-stopped
+    depends_on:
+      - demo-backend
+    networks:
+      - welink-net
+
+  # ── Demo 后端（预置 Arsenal 测试数据）────────────────────────────────────
+  demo-backend:
+    image: runzhliu/welink-backend:latest
+    container_name: welink-backend-demo
+    hostname: backend
+    restart: unless-stopped
+    environment:
+      - GIN_MODE=release
+      - DEMO_MODE=true
+      - DATA_DIR=/app/demo-data
+      # 公有云部署时禁用 AI 配置修改（防止用户误填 API Key）
+      - DEMO_DISABLE_AI=true
+    networks:
+      - welink-net
+
+networks:
+  welink-net:
+    name: welink-net
