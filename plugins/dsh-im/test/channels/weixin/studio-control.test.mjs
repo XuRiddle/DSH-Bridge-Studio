@@ -59,3 +59,13 @@ test('owner takeover stops the owned in-progress ask while the bridge remains av
     assert.ok(f.gate.records('p2p:owner-user').some(row=>row.text.includes('during manual control')));
   }finally{await f.close();}
 });
+test('an unresolved conversation is reassessed and may send one fresh reply after resume', async () => {
+  const f=await fixture(async()=> 'fresh synthetic answer after review');
+  try {
+    await f.bridge.accept(message('peer-unresolved','An unfinished synthetic request'));
+    assert.equal(f.calls.sent.length,0);
+    f.set(true,1);await eventually(()=>f.calls.prompts.length===1);await f.gate.transition;
+    assert.equal(f.calls.sent.length,1);assert.equal(f.calls.sent[0].text,'fresh synthetic answer after review');
+    assert.equal(f.gate.pending().length,0);
+  }finally{await f.close();}
+});

@@ -92,6 +92,20 @@ class PersonalControlTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertEqual(type(errors[0]).__name__, 'ReplyPaused')
 
+    def test_current_generation_can_send_through_the_guarded_gui_boundary(self):
+        sender = SenderQueue()
+        calls = []
+        class UIA:
+            def current_chat(inner): return 'Fixture Friend'
+            def send_text(inner, text): calls.append(text); return True
+        class GUI:
+            def is_alive(inner): return True
+            def _get_uia(inner): return UIA()
+        sender._gui = GUI()
+        sender.enqueue('Fixture Friend', 'fresh synthetic reply', chat_id='fixture')
+        sender._send_with_retry(*sender._q.get_nowait())
+        self.assertEqual(calls, ['fresh synthetic reply'])
+
 
 if __name__ == '__main__':
     unittest.main()
