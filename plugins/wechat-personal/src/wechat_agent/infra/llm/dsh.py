@@ -9,6 +9,8 @@
 """
 from __future__ import annotations
 
+from wechat_agent.infra.studio_reply import get_gate, studio_generation
+
 import os
 import subprocess
 import threading
@@ -29,6 +31,7 @@ class HeadlessGateway:
         self._max_task_chars = max_task_chars
         self._sem = threading.Semaphore(max(1, concurrency))
 
+    @studio_generation
     def call(self, prompt: str, patch: str | None = None) -> LLMResult:
         if len(prompt) > self._max_task_chars:
             raise RuntimeError(
@@ -47,15 +50,33 @@ class HeadlessGateway:
         t0 = time.time()
         with self._sem:
             try:
-                result = subprocess.run(
-                    cmd,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=self._timeout,
-                    cwd=self._work_dir,
-                )
+                gate = get_gate()
+                if gate: gate.check()
+                process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=True, encoding="utf-8", errors="replace", cwd=self._work_dir,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                try:
+                    deadline = time.monotonic() + self._timeout
+                    while True:
+                        if gate: gate.check()
+                        if time.monotonic() >= deadline: raise subprocess.TimeoutExpired(cmd, self._timeout)
+                        try:
+                            stdout, stderr = process.communicate(timeout=.1)
+                            break
+                        except subprocess.TimeoutExpired: continue
+                    if gate: gate.check()
+                    result = subprocess.CompletedProcess(cmd, process.returncode, stdout, stderr)
+                except BaseException:
+                    if process.poll() is None:
+                        import psutil
+                        parent = psutil.Process(process.pid)
+                        children = parent.children(recursive=True)
+                        for child in reversed(children):
+                            try: child.terminate()
+                            except psutil.NoSuchProcess: pass
+                        process.terminate()
+                        process.communicate(timeout=5)
+                    raise
             except subprocess.TimeoutExpired:
                 raise RuntimeError(f"DSH 调用超时（>{self._timeout}s）")
             except FileNotFoundError as e:

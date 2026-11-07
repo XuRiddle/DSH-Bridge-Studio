@@ -1,3 +1,4 @@
+import { wrapStudioApi, wrapStudioHarness } from '../../studio-control.mjs';
 import { createWeixinDiagnostics } from './connection-error.mjs';
 import { DEFAULT_WEIXIN_MAX_MESSAGE_CHARS, WeixinApiError, rejectedProviderResponse, splitWeixinText } from './weixin-api.mjs';
 import { chunkMarkdownText } from '../shared/markdown-chunks.mjs';
@@ -113,6 +114,7 @@ export function createWeixinRuntimeStatus() {
 
 export class WeixinRuntime {
   #api;
+  #studioControl;
   #config;
   #token;
   #harness;
@@ -132,6 +134,7 @@ export class WeixinRuntime {
   #starting = null;
 
   constructor({
+    studioControl = null,
     api,
     config,
     token,
@@ -148,10 +151,11 @@ export class WeixinRuntime {
     if (!api || !config || !token || !harness || !state) {
       throw new TypeError('WeixinRuntime requires API, account, token, Harness, and state');
     }
-    this.#api = api;
+    this.#studioControl = studioControl;
+    this.#api = wrapStudioApi(studioControl, api);
     this.#config = config;
     this.#token = token;
-    this.#harness = harness;
+    this.#harness = wrapStudioHarness(studioControl, harness);
     this.#state = state;
     this.#contextEnhancement = contextEnhancement;
     this.#accessPolicy = accessPolicy;
@@ -190,10 +194,11 @@ export class WeixinRuntime {
       }
       this.#status.harnessReachable = true;
       await this.#state.bindContextTokens?.(this.#token);
-      await this.#notifyStart();
+      if (!this.#studioControl || this.#studioControl.valid()) await this.#notifyStart();
       this.#abortController = new AbortController();
       const signal = this.#abortController.signal;
       this.#bridge = new WeixinHarnessBridge({
+        studioControl: this.#studioControl,
         api: this.#api,
         baseUrl: this.#config.baseUrl,
         token: this.#token,

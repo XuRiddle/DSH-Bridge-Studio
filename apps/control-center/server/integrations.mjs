@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { ConfigStore, readDocument, redact, restoreSecrets, revision } from './config-store.mjs';
 import { WindowsPlatform } from './platform.mjs';
 import { ChatTools, CHAT_TOOL_IDS } from './chat-tools.mjs';
+import { ReplyControl } from './reply-control.mjs';
+import { ExportManager } from './exports.mjs';
 
 export const SERVICE_IDS = ['dsh', 'snowluma', 'qq-main', 'qq-small', 'wechat-personal'];
 const CHAT_DISABLED_TOOLS = ['tool-plugin-manager', 'tool-working-directory', 'tool-bash', 'tool-pwsh', 'tool-jobs', 'tool-fs', 'tool-fs-search', 'tool-skill', 'tool-subagent-control', 'tool-subagent-list-agents', 'tool-subagent', 'tool-subagent-fork', 'tool-workflow', 'tool-result-pruner', 'tool-todo', 'tool-goal', 'tool-web', 'mcp-resources'];
@@ -22,6 +24,7 @@ export function createLayout(appRoot, overrides = {}) {
     qceViewerEntry: path.join(qceRoot, 'qce-standalone.mjs'), qceExe: path.join(qceRoot, 'qce-server.exe'),
     qceLauncher: path.join(qceRoot, 'napimain.exe'),
     qceHostRecord: path.join(studioRoot, '.local/qce-host.json'),
+    exportWorkerEntry: path.join(appRoot, 'server/wechat-export-worker.py'),
     controlEntry: path.join(appRoot, 'server/index.mjs'), processingEntry: path.join(studioRoot, 'scripts/record-processing.py'),
     node: path.join(wechatRoot, 'runtime/node/node.exe'), python: path.join(wechatRoot, 'runtime/venv-bot/Scripts/python.exe'),
     dshExe: path.join(dshRoot, 'DeepSeek Harness.exe'), snowRoot: path.join(qqRoot, 'SnowLuma-v2.0.2-win-x64'),
@@ -39,11 +42,23 @@ export class Integrations {
   constructor(layout, { platform, fetcher = fetch } = {}) {
     this.layout = layout; this.platform = platform ?? new WindowsPlatform(layout); this.fetcher = fetcher;
     this.chatTools = new ChatTools(layout, this.platform, fetcher);
+    this.replyControl = new ReplyControl(layout, this.platform);
+    this.exports = new ExportManager(layout, this.platform, fetcher);
     this.store = new ConfigStore({ backups: path.join(layout.appRoot, 'data/backups'), aclScript: path.join(layout.appRoot, 'server/copy-acl.ps1') });
     this.events = []; this.jobs = new Map(); this.operations = new Map(); this.owned = new Map();
     this.snowToken = null; this.snowTokenBase = null; this.dsh = null; this.dshChecked = 0; this.healthCache = null; this.healthAt = 0;
   }
   event(message, level = 'info') { this.events.push({ time: new Date().toISOString(), message, level }); this.events = this.events.slice(-150); }
+  prepareQqExport() {
+    return this.job('准备 QQ 对话导出', async job => {
+      const current = await this.replyControl.snapshot(); await this.replyControl.set(false, current.epoch);
+      for (const id of ['qq-small', 'qq-main', 'snowluma']) {
+        try { job.results.push({ id, ok: true, ...await this.stop(id) }); }
+        catch (error) { job.results.push({ id, ok: false, error: publicError(error) }); }
+      }
+      job.results.push({ id: 'qq-exporter', ok: true, detail: '请自行退出普通 QQ，再点击实时提取器“启动”并登录；现有 QQ 窗口保留。' });
+    });
+  }
   async file(id) {
     const l = this.layout;
     const fixed = { 'qq-main': path.join(l.bridgeRoot, 'config.json'), 'qq-small': path.join(l.bridgeRoot, 'instances/small/config.json'),
@@ -98,6 +113,7 @@ export class Integrations {
     if (payload.sendTest !== undefined) throw new Error('连接管理不发送测试消息。');
     const dsh = await this.findDsh(await this.platform.inspect());
     if (!dsh) throw new Error('请先启动 DSH，并确认已开启本机服务。');
+    if (method !== 'connection.status' && await this.weixinNeedsReload()) throw new Error('DSH 尚未加载新版微信接管保护，请在 DSH 内正常退出并重新打开一次后再连接微信机器人。');
     const response = await dsh.api.doFetch(`${dsh.url}/api/dsh-im/weixin`, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ type: 'client-request', rpcId: crypto.randomUUID(), method: 'dsh-im/weixin', payload: { method, payload } }), signal: AbortSignal.timeout(15000) });
     if (response.status === 404) throw new Error('DSH 未加载 dsh-im。请在当前任务结束后重启 DSH，再打开此页面。');
@@ -122,6 +138,13 @@ export class Integrations {
     }
     return null;
   }
+  async weixinNeedsReload(processes = null) {
+    processes ??= await this.platform.inspect();
+    const dsh = processes.filter(row => row.role === 'dsh');
+    if (!dsh.length) return false;
+    try { const bundle = await fs.stat(path.join(this.layout.wechatRoot, 'projects/dsh-im/lib/index.js')); return Math.min(...dsh.map(row => row.created)) * 1000 < bundle.mtimeMs - 1500; }
+    catch { return true; }
+  }
   async snowLogin(payload) {
     const base = await this.snowBase();
     if (!base) throw new Error('请先启动 SnowLuma。');
@@ -145,7 +168,7 @@ export class Integrations {
     const file = await this.file(id);
     const result = await this.store.save(file, body.value, body.revision, (next, old) => {
       if (id.startsWith('qq-')) {
-        for (const key of ['instanceId', 'stateDir', 'bridgeInstances', 'ownerQQ', 'ignorePrivateSenders', 'agentPreset']) if (JSON.stringify(next[key]) !== JSON.stringify(old[key])) throw new Error('实例身份、权限预设和状态路径由双账号部署管理，不能在普通参数页修改。');
+        for (const key of ['instanceId', 'stateDir', 'bridgeInstances', 'ownerQQ', 'ignorePrivateSenders', 'agentPreset', 'studioRoot']) if (JSON.stringify(next[key]) !== JSON.stringify(old[key])) throw new Error('实例身份、权限预设和状态路径由双账号部署管理，不能在普通参数页修改。');
         if (next.socialV2?.agentPreset !== old.socialV2?.agentPreset) throw new Error('二代仿真的安全预设不能通过普通参数编辑改成完整工具预设。');
         for (const key of ['expectedSelfQQ', 'homeDir', 'launcherPath']) if (next.snowluma?.[key] !== old.snowluma?.[key]) throw new Error('QQ 账号绑定和安装路径不可在普通参数页切换。');
         if (next.allowAllWhenEmpty === true) throw new Error('当前双账号桥接要求明确的私聊白名单。');
@@ -290,7 +313,7 @@ export class Integrations {
       return { id, name: names[id], description: descriptions[id], state, detail, url, pids: pids.map(item => item.pid), operation: this.operations.get(id) ?? null, canStop: id !== 'dsh', canStart: id !== 'wechat-personal' || ready.ready };
     }));
     this.healthCache = { services, tools: await this.chatTools.snapshot(processes), snowAuthenticated: Boolean(this.snowToken && this.snowTokenBase === snowUrl), snowUrl, dshUrl: dsh?.url ?? null,
-      wechatReady: ready, generatedAt: new Date().toISOString(), localOnly: true, demo: false };
+      weixinNeedsReload: await this.weixinNeedsReload(processes), replyControl: await this.replyControl.snapshot(), wechatReady: ready, generatedAt: new Date().toISOString(), localOnly: true, demo: false };
     this.healthAt = Date.now();
     return { ...this.healthCache, jobs: [...this.jobs.values()].slice(-8), events: this.events.slice(-40) };
   }
@@ -307,6 +330,7 @@ export class Integrations {
     this.operations.set(id, 'starting'); this.healthAt = 0;
     try {
       const processes = await this.platform.inspect(true), existing = await this.processFor(id, processes);
+      if (id === 'snowluma' && processes.some(p => p.role === 'qce-launcher' || p.qceHost || p.role === 'qce-server' && p.ports.includes(40652))) throw new Error('QQ 导出框架仍在使用中，请先退出其 QQ 窗口，再恢复 SnowLuma 接入。');
       if (id === 'wechat-personal' && existing.length) {
         const check = await this.wechatReadiness();
         if (!check.ready || existing.some(item => item.created * 1000 < (check.installedAt || 0) - 1000)) throw new Error('运行中的微信代聊尚未应用当前权限适配，请停止后重新启动。');

@@ -145,6 +145,8 @@ async function agentApi(path, init = {}) {
   // 令牌本身仍然只在真有时才发：/api/status 的模式探测（legacyReadToolAllowed）本来就是
   // 无令牌调用，桥接对它单独放行并按最小对象返回。
   headers['x-agent-call'] = '1';
+  const studioEpoch = instanceContext.getStore()?.studioEpoch;
+  if (Number.isSafeInteger(studioEpoch)) headers['x-studio-epoch'] = String(studioEpoch);
   const res = await fetch(`${agentApiBase()}${path}`, { ...rest, headers, signal: AbortSignal.timeout(timeoutMs) });
   let body = null;
   try { body = await res.json(); } catch { body = null; }
@@ -249,6 +251,9 @@ const disabledTools = [];
       rest[handlerIndex] = async (...callArgs) => {
         try {
           const route = resolveToolInstance(DEFAULT_CONFIG_FILE, callArgs[0]?.token);
+          if (route.config.studioRoot) {
+            try { route.studioEpoch = JSON.parse(fs.readFileSync(path.join(route.config.studioRoot, '.local/reply-control/state.json'), 'utf8')).epoch; } catch { route.studioEpoch = -1; }
+          }
           if (flag && route.config.socialV2?.tools?.[flag] === false) {
             return { content: [{ type: 'text', text: `当前账号未启用工具：${name}` }], isError: true };
           }

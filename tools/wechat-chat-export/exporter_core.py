@@ -2527,6 +2527,15 @@ def _write_markdown(parsed: list[dict], path: Path, is_group: bool, target_name:
                 f.write(f"> {label}：{_md_message_content(transcript)}\n\n")
 
 
+class ExportCancelled(BaseException):
+    """Cooperative cancellation; never mistaken for one failed conversation."""
+
+
+def _check_cancel(should_cancel):
+    if should_cancel and should_cancel():
+        raise ExportCancelled()
+
+
 def _export_chat_impl(
     keyword: str | None = None,
     out_root="exports",
@@ -2542,10 +2551,13 @@ def _export_chat_impl(
     contact=None,
     folder_name=None,
     index_cache=None,
+    should_cancel=None,
 ):
     def log(msg):
         if progress:
             progress(msg)
+
+    _check_cancel(should_cancel)
 
     if transcribe_voices:
         export_voices = True
@@ -2571,6 +2583,7 @@ def _export_chat_impl(
     log(f"已识别：{'群聊' if is_group else '私聊'} · {target_name}")
     log("正在读取消息…")
     rows = load_rows(db, username)
+    _check_cancel(should_cancel)
     if not rows:
         raise EmptyConversationError("没有读取到该会话的消息。")
 
@@ -2593,6 +2606,7 @@ def _export_chat_impl(
     sender_counts = Counter()
 
     for idx, row in enumerate(rows, 1):
+        _check_cancel(should_cancel)
         raw_type = row.get("local_type")
         t = low_type(raw_type)
         type_counts[str(t)] = type_counts.get(str(t), 0) + 1
@@ -2755,6 +2769,7 @@ def _export_chat_impl(
         video_dir = chat_dir / "media" / "videos"
 
         for idx, (row, msg) in enumerate(zip(rows, parsed), 1):
+            _check_cancel(should_cancel)
             t = low_type(row.get("local_type"))
             if export_images and t == 3:
                 media_stats["images_requested"] += 1
@@ -2886,8 +2901,11 @@ def _export_chat_impl(
     txt_path = chat_dir / "chat_full_for_llm.txt"
     md_path = chat_dir / "chat_full_for_llm.md"
     json_path = chat_dir / "chat_full_parsed.json"
+    _check_cancel(should_cancel)
     _write_txt(parsed, txt_path, is_group, target_name)
+    _check_cancel(should_cancel)
     _write_markdown(parsed, md_path, is_group, target_name)
+    _check_cancel(should_cancel)
     with json_path.open("w", encoding="utf-8-sig") as f:
         json.dump({
             "exporter_version": APP_VERSION,
@@ -2908,6 +2926,7 @@ def _export_chat_impl(
         (export_videos, "视频", "videos", video_failures if 'video_failures' in locals() else Counter()),
     ]
     for enabled, label, key, failures in summaries:
+        _check_cancel(should_cancel)
         if not enabled:
             continue
         requested = media_stats[f"{key}_requested"]

@@ -1,3 +1,4 @@
+import { stopStudioWork, wrapStudioApi } from '../../studio-control.mjs';
 import { BusyMessageDispatcher, canAutomaticallySteer } from '../shared/busy-message-dispatcher.mjs';
 import { SESSION_NAV_HELP_LINES } from '../shared/command-catalog.mjs';
 import { createDeferredDeliveryCoordinator, deferredOutcomeText } from '../shared/deferred-delivery-coordinator.mjs';
@@ -324,6 +325,7 @@ export class WeixinHarnessBridge {
   #maxMessageChars;
   #typingKeepaliveMs;
   #signal;
+  #studioControl;
   #queues = new Map();
   #busyMessages = new BusyMessageDispatcher();
   #pendingInteractions = new Map();
@@ -344,6 +346,7 @@ export class WeixinHarnessBridge {
   #typingTicketStale = false;
 
   constructor({
+    studioControl = null,
     api,
     baseUrl,
     token,
@@ -365,7 +368,8 @@ export class WeixinHarnessBridge {
     if (!Number.isFinite(typingKeepaliveMs) || typingKeepaliveMs <= 0) {
       throw new TypeError('typingKeepaliveMs must be a positive number');
     }
-    this.#api = api;
+    this.#studioControl = studioControl;
+    this.#api = wrapStudioApi(studioControl, api);
     this.#baseUrl = baseUrl;
     this.#token = token;
     this.#ownerUserId = ownerUserId;
@@ -383,6 +387,31 @@ export class WeixinHarnessBridge {
       deliver: (entry, outcome) => this.#deliverDeferredOutcome(entry, outcome),
     });
     this.#approvals = new HarnessApprovalQueue({ label: 'weixin', logger });
+    this.#studioControl?.watch({
+      pause: async () => {
+        this.#deferred.close();
+        for (const key of this.#queues.keys()) this.#studioControl.markPending(key);
+        await stopStudioWork(this.#studioControl);
+        for (const entry of await (this.#state.deferredEntries?.() || [])) {
+          this.#studioControl.markPending(entry.key);
+          await Promise.resolve(this.#harness.stopDeferredTurn?.(entry.sessionId, { turn: entry.turn, promptRpcId: entry.promptRpcId }, { signal: AbortSignal.timeout(4500) })).catch(() => {});
+          await this.#state.removeDeferred?.(entry.id);
+        }
+        this.#deferred = createDeferredDeliveryCoordinator({ harness: this.#harness, state: this.#state, signal: this.#signal, logger: this.#logger,
+          deliver: (entry, outcome) => this.#deliverDeferredOutcome(entry, outcome),
+        });
+        await Promise.allSettled([...this.#pendingInteractions.keys()].map(key => this.#cancelPendingInteraction(key)));
+      },
+      resume: async () => {
+        for (const item of this.#studioControl.pending()) {
+          const source = [...item.records].reverse().find(row => row.direction === 'peer' && row.raw)?.raw;
+          if (!source) continue;
+          const message = { ...source, message_id: `studio-${this.#studioControl.state().epoch}-${Date.now()}`, item_list: [{ type: 1, text_item: { text: item.prompt } }] };
+          await this.accept(message);
+          if (this.#studioControl.valid()) this.#studioControl.reviewed(item.key, item.through);
+        }
+      },
+    });
   }
 
   get status() {
@@ -390,8 +419,16 @@ export class WeixinHarnessBridge {
   }
 
   accept(message) {
+    return this.#studioControl ? this.#studioControl.run(() => this.#accept(message)) : this.#accept(message);
+  }
+
+  #accept(message) {
     if (this.#signal?.aborted) return Promise.resolve();
-    if (message?.message_type === 2) return Promise.resolve();
+    if (message?.message_type === 2) {
+      const peer = nonEmptyString(message.to_user_id);
+      if (peer && this.#studioControl?.records(conversationKey(peer)).length) this.#studioControl.record(conversationKey(peer), { id: weixinMessageId(message), direction: 'self', text: extractWeixinText(message), time: Number(message.create_time_ms) || Date.now() });
+      return Promise.resolve();
+    }
     const messageId = weixinMessageId(message);
     const sender = nonEmptyString(message?.from_user_id);
     if (!messageId || !sender || this.#state.hasSeen(messageId)
@@ -412,6 +449,10 @@ export class WeixinHarnessBridge {
       this.#acceptedMessageIds.set(messageId, null);
       return this.#finishAccessDecision(messageId, sender, message, access);
     }
+    if (this.#studioControl && !String(messageId).startsWith('studio-')) {
+      this.#studioControl.record(conversationKey(sender), { id: messageId, direction: 'peer', text: commandText, raw: message, time: Number(message.create_time_ms) || Date.now() });
+    }
+    if (this.#studioControl && !this.#studioControl.valid()) return Promise.resolve();
     // Capture through the *source* entry point, not the bare config snapshot:
     // the enhancement that renders the user message is read back from this map
     // at prompt time, and a rendered `sentAt` selection needs the factory that
@@ -726,6 +767,7 @@ export class WeixinHarnessBridge {
   }
 
   async close() {
+    this.#studioControl?.close();
     this.#deferred.close();
     this.#typingClosed = true;
     await this.#stopTyping({ signal: AbortSignal.timeout(5_000) });
@@ -792,6 +834,8 @@ export class WeixinHarnessBridge {
     batchSubmission = null,
   } = {}) {
     this.#signal?.throwIfAborted();
+    this.#studioControl?.assert();
+    this.#studioControl?.assert();
     const messageId = weixinMessageId(message);
     const sender = nonEmptyString(message?.from_user_id);
     if (!messageId || !sender) return;
@@ -947,6 +991,7 @@ export class WeixinHarnessBridge {
       const answerText = typeof answer === 'string' && answer.trim()
         ? answer
         : artifacts.length > 0 ? t('结果文件已生成。') : answer;
+      if (this.#studioControl?.isNoReply(answerText) && artifacts.length === 0) { this.#status.lastError = null; return; }
       let textDeliveryError = null;
       let textReceipt = null;
       try {
@@ -1345,6 +1390,8 @@ export class WeixinHarnessBridge {
   }
 
   async #send(toUserId, text, contextToken, runId, { stopTyping = true } = {}) {
+    if (this.#studioControl?.isNoReply(text)) return [];
+    this.#studioControl?.assert();
     if (stopTyping) await this.#stopTyping();
     contextToken ??= this.#state.contextTokenFor?.(toUserId);
     const providerMessageIds = [];

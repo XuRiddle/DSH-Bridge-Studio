@@ -10,6 +10,8 @@
 """
 from __future__ import annotations
 
+from wechat_agent.infra.studio_reply import studio_generation
+
 import hashlib
 import json
 import os
@@ -73,6 +75,7 @@ class ApiGateway:
         self._timeout = timeout
         self._retries = retries
 
+    @studio_generation
     def call(self, prompt: str, patch: str | None = None) -> LLMResult:
         # patch 对 API 直连无意义（本来就没有工具），忽略。
         key = load_api_key(self._key_file, self._key_field)

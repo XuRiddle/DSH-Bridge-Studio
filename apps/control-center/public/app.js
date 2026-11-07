@@ -1,3 +1,4 @@
+import { mountExports } from './exports-ui.js';
 const main = document.getElementById('main');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -47,6 +48,7 @@ async function refresh(force = false) {
     state.status = await api('/api/status' + (force ? '?refresh=1' : ''));
     if (!state.selectionLoaded) { state.selected = new Set(state.status.services.filter(item => item.canStart).map(item => item.id)); state.selectionLoaded = true; }
     document.getElementById('last-updated').textContent = `最近更新 ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`;
+    renderHandoff();
     if (state.page === 'overview') overview();
     if (state.page === 'tools' && (force || previousTools !== JSON.stringify({ tools: state.status.tools, jobs: state.status.jobs }))) toolsPage();
   } catch (error) { if (!state.status) failure(error, 'refresh'); else if (force) toast(error.message, true); }
@@ -87,10 +89,10 @@ async function wechatPage(loading = true) {
       body = `<h2>在线会话</h2><p class="subtitle">逐个选择要代聊的好友或群。开启后收到的新消息会交给 DSH 处理并回复。</p>${Array.isArray(rows) ? rows.map(row => `<div class="panel-header"><div><h3>${esc(row.nick || row.chat_id)}</h3><small>${esc(row.kind || '')}</small></div><button class="button small ${row.listen ? 'danger' : 'primary'}" data-wechat-listen="${esc(row.chat_id)}" data-enabled="${row.listen ? 'false' : 'true'}">${row.listen ? '停止代聊' : '开启代聊'}</button></div>`).join('') || '<div class="empty">没有可管理的微信会话。</div>' : '<div class="empty">暂时没有会话列表。</div>'}`;
     } catch (error) { body = `<div class="notice warning">${esc(error.message)}</div><p class="subtitle">先填写账号配置并启动微信个人号桥接，再在这里选择好友。</p>`; }
   }
-  else if (state.tab === 'persona') body = `<div class="editor-grid">${field('默认人设名称', 'default_mask')}${field('默认人设内容', `masks.${state.draft.default_mask}.persona`, { area: true, wide: true, rows: 12 })}</div><div class="notice">这里的文本用于表达方式。个人 Prompt 需要先审阅，再粘贴到对应人设；不会自动把导出聊天作为事实记忆。</div>${rawEditor()}${formFooter('人设参数保存在本机。运行实例需要重新读取或重启后应用。')}`;
+  else if (state.tab === 'persona') body = `<div class="editor-grid">${field('默认人设名称', 'default_mask', { select: Object.keys(state.draft.masks || {}) })}${field('默认人设内容', `masks.${state.draft.default_mask}.persona`, { area: true, wide: true, rows: 12 })}</div><div class="notice">这里的文本用于表达方式。个人 Prompt 需要先审阅，再粘贴到对应人设；不会自动把导出聊天作为事实记忆。</div>${rawEditor()}${formFooter('人设参数保存在本机。运行实例需要重新读取或重启后应用。')}`;
   else body = rawEditor() + formFooter();
   const active = service('wechat-personal');
-  main.innerHTML = heading('微信个人号代聊', active?.detail || '账号、联系人与人设管理', active ? badge(active) : '') + tabs([['common', '账号与回复'], ['sessions', '选择会话'], ['persona', '人设内容'], ['rules', '聊天规则'], ['policy', '权限策略'], ['raw', '完整参数']]) + `<section class="panel">${body}${state.tab !== 'sessions' ? `<div class="path-box">配置位置：${esc(state.document.file)}</div>` : ''}</section>`;
+  main.innerHTML = heading('微信个人号代聊', active?.detail || '账号、联系人与人设管理', (active ? badge(active) : '') + nativeLink(active?.url, '原生微信管理页')) + tabs([['common', '账号与回复'], ['sessions', '选择会话'], ['persona', '人设内容'], ['rules', '聊天规则'], ['policy', '权限策略'], ['raw', '完整参数']]) + `<section class="panel">${body}${state.tab !== 'sessions' ? `<div class="path-box">配置位置：${esc(state.document.file)}</div>` : ''}</section>`;
 }
 async function snowPage(loading = true) {
   if (loading) { main.innerHTML = heading('SnowLuma', '管理 QQ 接入、OneBot 参数和本机运行设置。') + '<div class="loading-panel"><span class="spinner"></span>读取配置</div>'; if (state.tab !== 'login' && state.tab !== 'processes') await loadDocument(({ common: 'snowluma-runtime', main: 'snowluma-account-main', small: 'snowluma-account-small' })[state.tab] || 'snowluma-runtime'); }
@@ -122,13 +124,28 @@ async function logsPage() {
 }
 function toolsPage() {
   const tool = id => state.status?.tools?.find(item => item.id === id);
-  const card = (id, title, description, open) => `<section class="panel tool-block"><div class="panel-header"><h2>${title}</h2>${badge(tool(id) || { state: 'stopped' })}</div><p>${description}</p><div class="action-row"><button class="button primary" data-chat-tool="${id}" data-tool-operation="start">启动</button><button class="button" data-chat-tool="${id}" data-tool-operation="stop">停止</button>${open ? `<button class="button" data-tool="${id}-open">打开网页 ↗</button>` : ''}</div></section>`;
-  main.innerHTML = heading('聊天导出与个人 Prompt', 'QQ、微信的提取与处理工具集中在 Studio 的 runtime 子目录。') + jobsHtml()
-    + `<div class="tools-grid">${card('qq-exporter', 'QQ 实时聊天提取', '通过专用启动器打开 QQ 后读取消息和媒体。若 QQ 已打开，请先自行退出，再启动提取器并登录。', true)}${card('qq-viewer', 'QQ 聊天查看器', '直接浏览已有导出，无需重新登录 QQ；可与实时提取器分别启停。', true)}${card('wechat-export', '微信聊天导出', '打开图形工具选择聊天和媒体，使用项目内的语音解码器与本地识别模型。正在导出时会拒绝关闭。', false)}
-    <section class="panel tool-block"><h2>QQ 聊天处理</h2><p>从此前整理的 QQ 记录生成一份新的本人表达分析；结果需要本人审阅。</p><div class="action-row"><button class="button primary" data-tool="qq-process">生成分析</button><button class="button" data-tool="qq-analysis">查看分析目录 ↗</button><button class="button" data-tool="qq-exports">查看新导出 ↗</button></div></section>
-    <section class="panel tool-block"><h2>微信个人 Prompt</h2><p>选择一份带本人身份标记的聊天 JSON，在本地生成新草稿，保留原始记录。</p><div class="action-row"><button class="button primary" data-tool="wechat-prompt">选择文件并生成</button><button class="button" data-tool="persona">查看 Prompt 目录 ↗</button><button class="button" data-tool="exports">查看微信导出 ↗</button></div></section></div>
-    <div class="notice">总览的一键停止只关闭桥接服务。聊天导出工具在此页独立启停；关闭 QQ 提取插件后，QQ 客户端会保留。所有聊天文件、凭据、模型与运行备份仅存本机。</div>`;
+  const card = (id, title, description, open) => `<section class="panel tool-block"><div class="panel-header"><h2>${title}</h2>${badge(tool(id) || { state: 'stopped' })}</div><p>${description}</p><div class="action-row"><button class="button primary" data-chat-tool="${id}" data-tool-operation="start">启动</button><button class="button" data-chat-tool="${id}" data-tool-operation="stop">停止</button>${open ? `<button class="button" data-tool="${id}-open">原导出页面 ↗</button>` : ''}</div></section>`;
+  main.innerHTML = heading('聊天导出与个人 Prompt', '在这里调用导出和分析工具，也可以一键打开它们的原界面。') + jobsHtml()
+    + `<div class="tools-grid">${card('qq-exporter', 'QQ 实时提取器', '与 SnowLuma 使用不同的 QQ 接入方式。先切换到导出模式，再自行退出普通 QQ，通过此入口重新登录。', true)}${card('qq-viewer', 'QQ 聊天查看器', '浏览已有导出文件，可独立启停。', true)}${card('wechat-export', '微信原导出窗口', '原图形工具仍可使用；网页下方支持直接选择账号、会话和媒体选项。', false)}</div>
+    <div class="action-row export-mode-actions"><button class="button" data-action="prepare-qq-export">暂停自动回复并准备 QQ 导出</button><button class="button" data-tool="export">打开微信原导出窗口 ↗</button></div>
+    <section id="exports-workbench" class="exports-workbench"></section>
+    <div class="tools-grid processing-tools"><section class="panel tool-block"><h2>QQ 表达分析</h2><p>从此前整理的 QQ 记录生成新分析，结果由本人审阅。</p><div class="action-row"><button class="button primary" data-tool="qq-process">生成分析</button><button class="button" data-tool="qq-analysis">分析目录 ↗</button><button class="button" data-tool="qq-exports">QQ 导出目录 ↗</button></div></section><section class="panel tool-block"><h2>微信个人 Prompt</h2><p>选择带本人身份标记的聊天 JSON，在本地生成草稿。</p><div class="action-row"><button class="button primary" data-tool="wechat-prompt">选择文件并生成</button><button class="button" data-tool="persona">Prompt 目录 ↗</button><button class="button" data-tool="exports">微信导出目录 ↗</button></div></section><section class="panel tool-block"><h2>原管理页面</h2><p>统一页面保留各程序的独立入口，首次登录与客户端扫码在原窗口完成。</p><div class="action-row">${nativeLink(state.status?.snowUrl, 'SnowLuma 原页面')}${nativeLink(service('qq-main')?.url, 'QQ 大号原页面')}${nativeLink(service('qq-small')?.url, 'QQ 小号原页面')}${nativeLink(service('wechat-personal')?.url, '微信原管理页')}${nativeLink(state.status?.dshUrl, 'DSH 原管理页')}</div></section></div>`;
+  mountExports(document.getElementById('exports-workbench'), { api, toast, esc });
 }
+function renderHandoff() {
+  const value = state.status?.replyControl, button = document.getElementById('reply-toggle');
+  if (!button || !value) return;
+  const pending = value.pending || value.barrierPending;
+  document.getElementById('handoff-bar').classList.toggle('enabled', value.enabled);
+  document.getElementById('handoff-title').textContent = pending ? (value.enabled ? '正在恢复接管…' : '已阻止新回复，正在确认暂停…') : value.enabled ? 'DSH 自动接管' : '本人接管 · 自动回复暂停';
+  document.getElementById('handoff-detail').textContent = '关闭后保留监听、记录双向上下文；重新打开会重新判断是否需要回复，旧草稿不补发。';
+  const online = (value.adapters || []).filter(row => row.online);
+  document.getElementById('handoff-coverage').textContent = state.status.weixinNeedsReload ? '微信机器人需要正常重启 DSH 一次后加载新版保护；当前接入操作已锁定。' : value.unprotected?.length ? '部分旧进程尚未加载接管保护，请重启对应桥接。' : pending ? '通道正在收尾旧任务，请等待状态确认。' : `${online.length} 个通道已接入保护 · 已提交到平台的消息无法撤回`;
+  button.setAttribute('aria-checked', String(value.enabled));
+  document.getElementById('reply-toggle-label').textContent = value.enabled ? '自动回复已开' : '自动回复已关';
+  if (!state.replyChanging) button.disabled = false;
+}
+
 async function renderPage(loading = true) {
   try {
     if (state.page === 'overview') return overview();
@@ -183,6 +200,7 @@ document.addEventListener('input', event => {
   if (event.target.dataset.kind === 'number') value = value === '' ? null : Number(value);
   if (event.target.dataset.kind === 'list') value = value.split(/[\n,，]+/).map(item => item.trim()).filter(Boolean);
   set(state.draft, fieldName, value);
+  if (fieldName === 'default_mask') { void renderPage(false); return; }
   const raw = document.getElementById('raw-config');
   if (raw) raw.value = JSON.stringify(state.draft, null, 2);
 });
@@ -204,6 +222,21 @@ document.addEventListener('click', async event => {
     if (target.dataset.wechatListen) { const enabled = target.dataset.enabled === 'true'; if (enabled && !confirm('确认让 DSH 自动回复这个会话的新消息？')) return; await api('/api/wechat/session', { method: 'POST', body: { id: target.dataset.wechatListen, action: 'listen', payload: { enabled } } }); toast(enabled ? '已开启此会话代聊' : '已停止此会话代聊'); return await wechatPage(); }
     if (target.dataset.hook) { if (!confirm(`确认对 PID ${target.dataset.pid} 执行${target.dataset.hook === 'load' ? '加载' : target.dataset.hook === 'unload' ? '卸载' : '刷新'}接入？`)) return; await api('/api/snowluma/hook', { method: 'POST', body: { pid: Number(target.dataset.pid), action: target.dataset.hook } }); return toast('接入操作已提交'); }
     const action = target.dataset.action;
+    if (action === 'reply-toggle') {
+      if (state.replyChanging || !state.status?.replyControl) return;
+      state.replyChanging = true; target.disabled = true;
+      try {
+        const current = state.status.replyControl;
+        state.status.replyControl = await api('/api/reply-control', { method: 'PUT', body: { enabled: !current.enabled, epoch: current.epoch } });
+        renderHandoff(); toast(state.status.replyControl.enabled ? '已恢复接管，将按最新上下文判断是否回复' : '已暂停自动回复，请按状态提示等待收尾');
+      } finally { state.replyChanging = false; target.disabled = false; await refresh(true); }
+      return;
+    }
+    if (action === 'prepare-qq-export') {
+      const job = await api('/api/prepare-qq-export', { method: 'POST', body: {} });
+      state.status.jobs ||= []; state.status.jobs.push(job); toast('正在暂停回复并停止 QQ 桥接与 SnowLuma，完成后请自行退出普通 QQ'); setTimeout(() => refresh(true), 500); return;
+    }
+
     if (action === 'select-all') { state.selected = new Set(state.status.services.map(item => item.id)); overview(); }
     if (action === 'start-all') return await perform('start', [...state.selected]);
     if (action === 'stop-all') return await perform('stop', [...state.selected].filter(id => id !== 'dsh'));

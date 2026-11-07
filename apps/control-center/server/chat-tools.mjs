@@ -92,6 +92,7 @@ export class ChatTools {
       if (id === 'qq-viewer') {
         this.platform.start({ exe: l.node, args: [l.qceViewerEntry, String(port)], cwd: l.qceRoot, env: this.environment('viewer'), log });
       } else {
+        if (processes.some(p => ['snowluma', 'qq-bridge'].includes(p.role))) throw new Error('请先点击“暂停自动回复并准备 QQ 导出”，停止 QQ 桥接和 SnowLuma，避免对同一 QQ 同时加载两种接入框架。');
         await requireFreePort(TOOL_PORTS.bridge);
         const patch = await fs.readFile(path.join(l.qceRoot, 'plugins/napcat-plugin-qce/runtime/rustBridge.mjs'), 'utf8');
         if (!patch.includes('Studio: never terminate unrelated port owners')) throw new Error('QQ 提取器尚未安装端口保护适配。');

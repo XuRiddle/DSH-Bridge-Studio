@@ -6,6 +6,7 @@
 //
 // 用法：node src/bridge.js （先编辑 ../config.json）
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
@@ -630,6 +631,7 @@ function loadConfig() {
   if (!file || typeof file !== 'object' || Array.isArray(file)) throw new Error(`配置格式错误：${p}`);
   const cfg = {
     instanceId: file.instanceId ?? '',
+    studioRoot: file.studioRoot || '',
     ignorePrivateSenders: normalizeIdList(file.ignorePrivateSenders ?? []),
     recentHistory: file.recentHistory ?? { enabled: false },
     dsh: {
@@ -1657,6 +1659,22 @@ function pruneMemoryEntries() {
 
 async function main() {
   const cfg = loadConfig();
+  const studioGate = cfg.studioRoot ? createRequire(import.meta.url)(path.join(cfg.studioRoot, 'packages/reply-control/core.cjs')).createGate(cfg.studioRoot, `qq-${cfg.instanceId || 'main'}`) : null;
+  const studioFetch = (url, options) => studioGate ? studioGate.send(signal => fetch(url, { ...options, signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal }), options.signal) : fetch(url, options);
+  const studioPrompt = async (payload) => {
+    const { sessionId } = payload;
+    if (!studioGate) return api.sessions.prompt(payload);
+    return studioGate.operation(async signal => {
+      try {
+        const result = await api.callUnary('session/prompt', payload, signal);
+        if (!studioGate.valid()) await api.stopSessionWork(sessionId, { timeoutMs: 5000 }).catch(() => {});
+        return result;
+      } catch (error) {
+        if (!studioGate.valid()) await api.stopSessionWork(sessionId, { timeoutMs: 5000 }).catch(() => {});
+        throw error;
+      }
+    });
+  };
   const privateHistoryCache = new Map();
   const accountIngressDrops = {};
   let contactProfilesCache = { stamp: '', document: null, error: '' };
@@ -2065,7 +2083,7 @@ async function main() {
         const params = kind === 'private'
           ? { user_id: Number(id), message: [recordSegment] }
           : { group_id: Number(id), message: [recordSegment] };
-        const res = await fetch(`${httpUrl}/${action}`, {
+        const res = await studioFetch(`${httpUrl}/${action}`, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
@@ -2257,7 +2275,7 @@ async function main() {
         // 真人发表情前通常会有短暂停顿，避免“文字刚发完表情立刻跟上”的机械感。
         await sleep(randInt(800, 2000));
         assertSendAllowed();
-        const res = await fetch(`${httpUrl}/${action}`, {
+        const res = await studioFetch(`${httpUrl}/${action}`, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
@@ -2466,7 +2484,7 @@ async function main() {
 
     const promptText = buildExtractionPrompt(messages);
     try {
-      const accepted = await api.sessions.prompt({ sessionId, mode: 'queue', content: [{ type: 'text', text: promptText }] });
+      const accepted = await studioPrompt({ sessionId, mode: 'queue', content: [{ type: 'text', text: promptText }] });
       if (!accepted.result.ok) {
         log(`黑话提取被拒 (${key}): ${accepted.result.error.code}: ${accepted.result.error.message}`);
         return;
@@ -2529,7 +2547,7 @@ async function main() {
     }
     const promptText = buildResearchPrompt(targets);
     try {
-      const accepted = await api.sessions.prompt({ sessionId, mode: 'queue', content: [{ type: 'text', text: promptText }] });
+      const accepted = await studioPrompt({ sessionId, mode: 'queue', content: [{ type: 'text', text: promptText }] });
       if (!accepted.result.ok) {
         log(`黑话研究被拒: ${accepted.result.error.code}: ${accepted.result.error.message}`);
         return;
@@ -2943,7 +2961,7 @@ async function main() {
         items.shift();
         log(`队列满（${QUEUE_MAX}），丢弃最旧消息 (${key})`);
       }
-      items.push({ promptText, farewell: !!opts.farewell, silent: !!opts.silent, media: opts.media ?? [], wakeReason: opts.wakeReason });
+      items.push({ promptText, farewell: !!opts.farewell, silent: !!opts.silent, media: opts.media ?? [], wakeReason: opts.wakeReason, studioLease: studioGate?.lease(), studioResumeContext: opts.studioResumeContext, studioThrough: opts.studioThrough });
       queued.set(key, items);
     }
     queueRetries.delete(key); // 新消息入队视为新的机会，重置退避计数
@@ -3177,6 +3195,7 @@ async function main() {
         let failed = 0;
         for (let i = 0; i < items.length; i++) {
           const item = items[i];
+          if (studioGate && (!item.studioLease || !studioGate.valid(item.studioLease))) { studioGate.markPending(key); continue; }
           try {
             const [kind, idStr] = key.split(':');
             const id = Number(idStr);
@@ -3184,7 +3203,8 @@ async function main() {
               log(`补投跳过未授权会话 ${key}（当前模式 ${currentMode}）`);
               continue;
             }
-            const result = await deliverPrompt(key, item.promptText, { farewell: item.farewell, silent: item.silent, media: item.media ?? [], wakeReason: item.wakeReason });
+            const dispatch = () => deliverPrompt(key, item.promptText, { farewell: item.farewell, silent: item.silent, media: item.media ?? [], wakeReason: item.wakeReason, studioResumeContext: item.studioResumeContext, studioThrough: item.studioThrough });
+            const result = await (studioGate ? studioGate.run(dispatch, item.studioLease) : dispatch());
             if (!result.ok) {
               log(`补投失败 ${key}: ${result.error || '未知错误'}`);
               failed += 1;
@@ -3510,13 +3530,17 @@ async function main() {
     };
     // 二代会话工具必须仍命中当前模式的白名单/准入；避免白名单移除后旧 agentToken 继续读状态。
     const v2SessionAllowed = isSessionAllowedInCurrentMode;
-    const server = http.createServer(async (req, res) => {
+    const handleRequest = async (req, res) => {
       let url;
       try { url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`); }
       catch {
         res.writeHead(400, { 'content-type': 'application/json; charset=utf-8', 'Connection': 'close' });
         res.end(JSON.stringify({ ok: false, error: '无效的请求地址' }));
         return;
+      }
+      if (studioGate && req.method === 'POST' && /^\/api\/(?:send\/|socialV2\/send-|images\/send|test-send)/.test(url.pathname) && req.headers['x-agent-call'] === '1' && Number(req.headers['x-studio-epoch']) !== studioGate.state().epoch) {
+        res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'Messaging request belongs to an earlier Studio generation.' })); return;
       }
       const SECURITY_HEADERS = {
         'X-Frame-Options': 'DENY',
@@ -3738,6 +3762,7 @@ async function main() {
               roleMode: rs.mode ?? 'active',
               dshReady,
               socialV2Paused: socialV2.paused,
+              studioReplyGuard: studioGate ? { epoch: studioGate.state().epoch, enabled: studioGate.valid() } : null,
             });
             return;
           }
@@ -3754,6 +3779,7 @@ async function main() {
             allowGroups: cfg.allow?.groups ?? [],
             allowPrivate: cfg.allow?.private ?? [],
             socialV2Paused: socialV2.paused,
+              studioReplyGuard: studioGate ? { epoch: studioGate.state().epoch, enabled: studioGate.valid() } : null,
             // 待审核的跨会话记忆：只给控制台（操作者）看。它是**跨会话**的全局统计，
             // 与 activity/ownerQQ 同类，不能进受限的 QQ 会话智能体视图。
             memoryPending: memoryEntries.filter((e) => e.status === 'pending').length,
@@ -6371,8 +6397,9 @@ async function main() {
             sendJson({ ok: false, error: '该会话已有一个等待中的 qq_wait_for_messages，请等待它结束' }, 429);
             return;
           }
-          activeWaits.set(key, Date.now());
-          const finishWait = () => activeWaits.delete(key);
+          const waitOwner = Date.now();
+          activeWaits.set(key, waitOwner);
+          const finishWait = () => { if (activeWaits.get(key) === waitOwner) activeWaits.delete(key); };
           req.on('close', finishWait);
           const minQuietAfterNewMs = Number.isFinite(Number(waitCfg.minQuietAfterNewMs)) ? Math.max(0, Number(waitCfg.minQuietAfterNewMs)) : 10000;
           const suggestedQuietMs = Math.max(suggestQuietMsV2(st), minQuietAfterNewMs);
@@ -6458,6 +6485,7 @@ async function main() {
             // Batch delay and model reading time already count towards quiet.
             // New arrivals restart quiet, but timeoutMs remains a hard budget.
             while (!aborted && Date.now() - start < timeoutMs) {
+              if (studioGate && !studioGate.valid()) { finishWait(); sendJson({ ok: false, error: "Studio owner takeover" }, 409); return; }
               if ((st.lastUnreadSeq || 0) !== observedSeq) {
                 observedSeq = st.lastUnreadSeq || 0;
                 lastNewAt = incomingAt();
@@ -6471,6 +6499,7 @@ async function main() {
             lastNewAt = incomingAt();
             arrived = (st.lastUnreadSeq || 0) > baseline;
           } else while (Date.now() - start < timeoutMs && !aborted) {
+            if (studioGate && !studioGate.valid()) { finishWait(); sendJson({ ok: false, error: "Studio owner takeover" }, 409); return; }
             let nowSeq = st.lastUnreadSeq || 0;
             if (nowSeq - baseline >= minNew) {
               arrived = true;
@@ -6478,6 +6507,7 @@ async function main() {
               // 已等到新消息：继续等到“最后一条新消息之后 quietMs 内不再有新消息”再返回。
               // 这里不再受原始 timeoutMs 限制，确保对方可能连续发消息时不会抢话。
               while (Date.now() - lastNewAt < quietMs && Date.now() - start < timeoutMs + maxQuietMs + 5000 && !aborted) {
+                if (studioGate && !studioGate.valid()) { finishWait(); sendJson({ ok: false, error: "Studio owner takeover" }, 409); return; }
                 if ((st.lastUnreadSeq || 0) > nowSeq) {
                   nowSeq = st.lastUnreadSeq || 0;
                   lastNewAt = Date.now();
@@ -7565,7 +7595,8 @@ async function main() {
         const status = Number(error?.statusCode) || 500;
         sendJson({ ok: false, error: error?.message ?? String(error) }, status);
       }
-    });
+    };
+    const server = http.createServer((req, res) => studioGate ? studioGate.run(() => handleRequest(req, res)) : handleRequest(req, res));
     server.listen(port, '127.0.0.1', () => {
       log(`本地控制台已启动：http://127.0.0.1:${port}`);
     });
@@ -7603,6 +7634,7 @@ async function main() {
   const lastSendFailed = new Map(); // key -> true（下一次成功即清除）
 
   function sendToQQ(key, msg) {
+    if (studioGate?.isNoReply(msg)) return Promise.resolve();
     const assertSendAllowed = captureSendGuard(key);
     const safeMsg = redactKnownTokensOnly(msg);
     const [kind, id] = key.split(':');
@@ -7848,7 +7880,7 @@ async function main() {
     const action = kind === 'private' ? 'send_private_msg' : 'send_group_msg';
     const params = kind === 'private' ? { user_id: Number(id), message: segments } : { group_id: Number(id), message: segments };
     const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
-    const res = await fetch(`${httpUrl}/${action}`, {
+    const res = await studioFetch(`${httpUrl}/${action}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -8292,7 +8324,9 @@ async function main() {
   function captureSendGuard(key) {
     const policy = sessionPolicy(key);
     const sessionId = state.sessions[key];
+    const studioLease = studioGate?.lease();
     return () => {
+      studioGate?.assert(studioLease);
       if (!isSessionAllowedInCurrentMode(key) || policy !== sessionPolicy(key)
           || (sessionId && state.sessions[key] !== sessionId)) {
         throw new Error('发送已取消：会话、模式或白名单已变化');
@@ -9220,6 +9254,7 @@ async function main() {
 
   // 实际的 DSH prompt 投递（不再直接对外暴露，统一走 promptQueues 串行队列）。
   async function deliverPromptNow(key, promptText, opts = {}) {
+    studioGate?.assert();
     if (!isSessionAllowedInCurrentMode(key)) throw new Error(`当前模式不允许会话 ${key}`);
     // Recheck queued wakes at dispatch time: no model call while paused/disabled
     // and no reserved2 prompt leaking into an ordinary chat after a mode switch.
@@ -9236,7 +9271,7 @@ async function main() {
         items.shift();
         log(`队列满（${QUEUE_MAX}），丢弃最旧消息 (${key})`);
       }
-      items.push({ promptText, farewell: !!opts.farewell, silent: !!opts.silent, media: opts.media ?? [], wakeReason: opts.wakeReason });
+      items.push({ promptText, farewell: !!opts.farewell, silent: !!opts.silent, media: opts.media ?? [], wakeReason: opts.wakeReason, studioLease: studioGate?.lease(), studioResumeContext: opts.studioResumeContext, studioThrough: opts.studioThrough });
       queued.set(key, items);
       return { ok: true, queued: true };
     }
@@ -9265,6 +9300,7 @@ async function main() {
         promptText += `\n\n【本次消息快照】\n${JSON.stringify(wakeSnapshot)}\n【确认漏看消息】你思考、发送期间对方可能又发了消息，那不会打断你，而是被暂存起来，这是最容易漏看的一环。所以每次调用发送工具（qq_send_message / qq_send_burst / qq_send_group_message / qq_send_private_message / qq_reply / qq_send_poke / qq_send_sticker / qq_send_voice）之后，尤其当你准备继续等待或收尾时，先调用一次 qq_social_state 看 pendingWakeCount：大于 0 说明还有内容没确认过，先 qq_get_recent_messages 确认自己确实看过（看过了就不必回应），需要参与就先回应，处理完再进入 qq_wait_for_messages 或收尾。如果这条回复针对的并不是最新一条消息（是你在发送后才看到的、或者要分开回应不同的人），就用 qq_reply 或 qq_send_message 的 replyToMessageId 引用那条未读消息，指向它的 messageId，让对方知道你回的是哪句；紧接着的最新一条不必引用。消息展示给你后，对应的暂存唤醒会自动清除，不需要为了清队列提前提交水位。展示不等于确认已读：收尾时仍要先完成沉睡前观察，再把读到的 readThroughSeq 传给 qq_mark_read / qq_set_wake_config 的 throughSeq；未展示的新消息会继续保留。\n以上消息已提供，无需重复查询；partial=true 时用 qq_get_unread_messages(afterSeq=readThroughSeq) 继续读取。先处理当前消息；回复前如需确认后续补充，用 qq_wait_for_messages(purpose="reply") 补足短静默，已安静够久会立即返回，不要先长等。收尾只确认你已处理的 readThroughSeq（本地 seq，非 QQ messageId），传给 qq_mark_read 或 qq_set_wake_config 的 throughSeq；新到消息留待处理。`;
       }
     }
+    if (opts.studioResumeContext) promptText += '\n\n' + opts.studioResumeContext;
     let content = [{ type: 'text', text: withSlangContext(promptText, key) }];
     if (Array.isArray(opts.media) && opts.media.length > 0) {
       const imageParts = await resolveMediaList(opts.media);
@@ -9275,7 +9311,7 @@ async function main() {
     if (opts.farewell) social.exitingSessions.add(sessionId);
     let accepted;
     try {
-      accepted = await api.sessions.prompt({ sessionId, mode: 'queue', content });
+      accepted = await studioPrompt({ sessionId, mode: 'queue', content });
     } catch (error) {
       if (opts.farewell) social.exitingSessions.delete(sessionId);
       throw error;
@@ -9300,7 +9336,8 @@ async function main() {
     } else if (accepted.result.value.command?.text && opts.silent && opts.farewell) {
       social.exitingSessions.delete(sessionId);
     }
-    return { ok: true };
+    if (studioGate && opts.studioThrough && studioGate.valid()) studioGate.reviewed(key, opts.studioThrough);
+    return { ok: true, accepted: true };
   }
 
   // 每个 QQ 会话串行投递 DSH prompt，保证 turn 完成顺序与提交顺序一致，
@@ -11004,6 +11041,7 @@ async function main() {
     const resolveReply = (messageId) => resolveReplyInfo(kind, id, messageId, event.self_id);
     // textContent 带引用对象信息，供 DSH 判断“这句话在对谁说”；
     // plainContent 只保留当前消息自己的文字，用于命令/指向性判断，避免被引用原文干扰。
+    studioGate?.record(key, { id: event.message_id ?? event.msg_id ?? crypto.randomUUID(), direction: 'peer', sender: event.sender?.card || event.sender?.nickname || String(event.user_id), userId: event.user_id, references: (event.message || []).filter(row => ['reply','at'].includes(row.type)).map(row => ({ type: row.type, id: row.data?.id, qq: row.data?.qq })), media: (event.message || []).filter(row => ['image','video','record','file'].includes(row.type)).map(row => ({ type: row.type, id: row.data?.file || row.data?.file_id })), text: (event.message || []).map(row => row.type === 'text' ? row.data?.text || '' : `[${row.type}]`).join(''), time: Number(event.time) * 1000 || Date.now() });
     const textContent = await segmentsToText(event.message ?? [], { resolveAtName, resolveReply });
     const plainContent = await segmentsToText(event.message ?? [], { resolveAtName, includeReply: false });
     const mediaList = extractMediaFromSegments(event.message ?? []);
@@ -11043,6 +11081,10 @@ async function main() {
 
     // 若该会话有挂起的提问/审批，先当作回答处理（用当前消息自己的文字，不含引用原文）。
     // 审批只有管理员消息会被消费；群友消息不能因为“审批挂起”而被吞掉，应继续走正常处理。
+    if (studioGate && !studioGate.valid()) {
+      if (currentMode === 'reserved2') appendSocialV2Message(key, String(event.sender?.card || event.sender?.nickname || event.user_id), textContent, plainContent, quoteTargetIsSelf, isOwner, event.message_id ?? event.msg_id ?? null, mediaList, event.user_id ?? null, extractForwardIds(event.message ?? []));
+      return;
+    }
     const p = pending.get(key);
     if (p && (p.kind === 'question' || isOwner)) {
       await handlePendingAnswer(p, plainContent, key, isOwner);
@@ -11311,7 +11353,7 @@ async function main() {
       content = [{ type: 'text', text: withSlangContext(promptText, key) }, ...imageParts];
     }
     if (!isCurrentSession(key, sessionId)) throw new Error('投递前会话已重置或权限已变化');
-    const accepted = await api.sessions.prompt({
+    const accepted = await studioPrompt({
       sessionId,
       mode: 'queue',
       content
@@ -11472,7 +11514,8 @@ async function main() {
     }
   }
 
-  async function registerPending(key, entry) {
+  async function registerPending(key, entry, studioLease = studioGate?.lease()) {
+    if (!isCurrentSession(key, entry.sessionId) || (studioGate && !studioGate.valid(studioLease))) { await cancelPendingEntry(entry); return; }
     const existing = pending.get(key);
     if (existing) {
       clearTimeout(existing.timer);
@@ -11483,6 +11526,7 @@ async function main() {
     const timer = setTimeout(() => {
       if (pending.get(key) === entry) {
         pending.delete(key);
+        if (!isCurrentSession(key, entry.sessionId) || (studioGate && !studioGate.valid(studioLease))) { void cancelPendingEntry(entry).catch(() => {}); return; }
         log(`挂起请求超时 (${key})`);
         cancelPendingEntry(entry).catch(() => {});
         sendToQQ(key, '⏰ 等待回答超时，已取消该请求');
@@ -11499,6 +11543,7 @@ async function main() {
         log('连接 DSH 事件流…');
         for await (const envelope of api.events.mux({})) {
           const frame = envelope.payload;
+          const studioFrameLease = studioGate?.lease();
           // 会话开场快照：只喂 token 账本。它含**历史** turn/end，绝不能让它们走
           // session/event 通道 —— 否则桥接会把早已结束的回合当成新回合去发 QQ 回复。
           if (frame.type === 'session/snapshot') {
@@ -11723,6 +11768,7 @@ async function main() {
               }
               if (ended.reason.kind === 'completed' && ended.text.trim()) {
                 const plain = mdToPlain(ended.text);
+                if (studioGate?.isNoReply(plain)) continue;
                 // 纯 Markdown/空白输出按“无文本”处理，避免后续 planSocialTimeline 拿空串崩溃。
                 if (!plain.trim()) {
                   log(`agent 回复为空（仅格式/空白）(${key})`);
@@ -11925,7 +11971,8 @@ async function main() {
               return s;
             });
             await sendToQQ(key, '❓ agent 需要你回答：\n' + lines.join('\n') + '\n（直接回复选项文字或输入你的回答）');
-            await registerPending(key, { kind: 'question', rpcId: envelope.rpcId, sessionId: frame.sessionId, clientId: frame.clientId, eventId: frame.eventId, questions: frame.questions });
+            if (!isCurrentSession(key, frame.sessionId) || (studioGate && !studioGate.valid(studioFrameLease))) { await cancelPendingEntry({ ...frame, kind: 'question' }); continue; }
+            await registerPending(key, { kind: 'question', rpcId: envelope.rpcId, sessionId: frame.sessionId, clientId: frame.clientId, eventId: frame.eventId, questions: frame.questions }, studioFrameLease);
           } else if (frame.type === 'approval/requested') {
             const key = reverse.get(frame.sessionId);
             if (!key) continue;
@@ -11940,7 +11987,8 @@ async function main() {
             if (sensitiveTool) log(`⚠️ 审批工具名含敏感信息，已隐藏 (${key})`);
             const safeToolName = sensitiveTool ? '（含敏感信息，已隐藏）' : rawToolName;
             await sendToQQ(key, `🔐 agent 请求审批：${safeToolName}${reason}\n回复「通过」或「拒绝」`);
-            await registerPending(key, { kind: 'approval', rpcId: envelope.rpcId, sessionId: frame.sessionId, clientId: frame.clientId, eventId: frame.eventId, toolName: frame.toolName });
+            if (!isCurrentSession(key, frame.sessionId) || (studioGate && !studioGate.valid(studioFrameLease))) { await cancelPendingEntry({ ...frame, kind: 'approval' }); continue; }
+            await registerPending(key, { kind: 'approval', rpcId: envelope.rpcId, sessionId: frame.sessionId, clientId: frame.clientId, eventId: frame.eventId, toolName: frame.toolName }, studioFrameLease);
           } else if (frame.type === 'stream/error') {
             log('事件流错误:', frame.error);
           }
@@ -11978,13 +12026,73 @@ async function main() {
     reconnect: true
   });
 
+  if (studioGate) {
+    const originalRequest = bot.request.bind(bot);
+    bot.request = async (action, params, options = {}) => {
+      if (!/^(?:send_|upload_(?:private|group)_file|group_poke|friend_poke|set_input_status)/.test(action)) return originalRequest(action, params, options);
+      return studioGate.send(async signal => { await bot.connect(); studioGate.assert(); return originalRequest(action, params, { ...options, signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal }); }, options.signal);
+    };
+    studioGate.watch({
+      pause: async () => {
+        socialV2.paused = true; cancelAllSocialTimers();
+        for (const [key, st] of socialV2.conversations) {
+          const sid = state.sessions[key];
+          if (promptQueues.has(key) || (sid && collectors.has(sid)) || st.unread?.length) {
+            if (!studioGate.records(key).length) for (const row of [...(st.recentMessages || []), ...(st.unread || [])]) studioGate.record(key, { id: row.messageId || `import-${row.seq || row.time}-${row.isSelf ? 'self' : 'peer'}`, direction: row.isSelf ? 'self' : 'peer', text: row.plain || row.text || '', time: row.time || Date.now() });
+            studioGate.markPending(key);
+          }
+          clearSocialV2Timers(key);
+        }
+        clearAllPendingWakeLeases(); drainAllPromptQueues('Studio owner takeover'); queued.clear(); queueRetries.clear(); activeWaits.clear();
+        const sessions = [...new Set(Object.values(state.sessions))];
+        for (const key of Object.keys(state.sessions)) retireSession(key);
+        for (const [key, st] of socialV2.conversations) { st.agentToken = mintInstanceAgentToken(cfg.instanceId, 24); rememberAgentToken(key, st.agentToken); st.bootstrapSent = false; }
+        saveSocialV2State();
+        const stopped = await Promise.allSettled(sessions.map(sessionId => api.stopSessionWork(sessionId, { timeoutMs: 5000 })));
+        if (dshReady && stopped.some(item => item.status === 'rejected')) throw new Error('DSH cancellation not confirmed.');
+      },
+      resume: async () => {
+        socialV2.paused = false; saveSocialV2State();
+        for (const item of studioGate.pending()) {
+          const [kind, rawId] = item.key.split(':');
+          if (!modeAllowed(item.key, kind, Number(rawId), cfg, currentMode)) continue;
+          let latestHistory = '';
+          if (kind === 'private') {
+            privateHistoryCache.delete(item.key);
+            try { latestHistory = formatPrivateHistory(await fetchPrivateHistory({ ...cfg, recentHistory: { ...cfg.recentHistory, enabled: true } }, item.key)) || ''; } catch {}
+          }
+          const resumeContext = item.prompt + (latestHistory ? '\nLatest synchronized two-way account history (use this to verify whether the owner has already replied):\n' + latestHistory : '');
+          try { await deliverPrompt(item.key, 'Reassess the conversation after owner takeover.', { ...(currentMode === 'reserved2' ? { wakeReason: 'studio-resume' } : {}), studioResumeContext: resumeContext, studioThrough: item.through }); } catch {}
+        }
+      },
+    });
+  }
+  function studioSelfContext(kind, event) {
+    if (!studioGate || String(event.self_id) !== String(cfg.snowluma.expectedSelfQQ)) return;
+    const id = kind === 'group' ? event.group_id : event.target_id ?? event.peer_id ?? event.to_user_id;
+    if (!id || String(id) === String(event.self_id)) return;
+    const key = convKey(kind, id);
+    if (!modeAllowed(key, kind, Number(id), cfg, currentMode)) return;
+    const content = (event.message || []).map(row => row.type === 'text' ? row.data?.text || '' : `[${row.type}]`).join('');
+    const added = studioGate.record(key, { id: event.message_id ?? event.msg_id ?? crypto.randomUUID(), direction: 'self', sender: 'self', userId: event.self_id, text: content, time: Number(event.time) * 1000 || Date.now() });
+    if (!added) return;
+    {
+      const st = getSocialV2State(key);
+      const messageId = event.message_id ?? event.msg_id ?? null;
+      if (!st.recentMessages.some(row => messageId !== null && String(row.messageId) === String(messageId))) st.recentMessages.push({ sender: '我（账号已发出）', text: content, plain: content, isSelf: true, messageId, time: Number(event.time) * 1000 || Date.now() });
+      const limit = Number(cfg.socialV2?.context?.recentLimit) || 100;
+      if (st.recentMessages.length > limit) st.recentMessages.splice(0, st.recentMessages.length - limit);
+      saveSocialV2State();
+    }
+  }
+
   bot.onPrivateMessage(async (event) => {
-    if (event.user_id === event.self_id) return;
-    try { await handleIncoming('private', event.user_id, event, cfg); } catch (error) { log('处理私聊消息出错:', error?.message ?? error); }
+    if (String(event.sender?.user_id ?? event.user_id) === String(event.self_id)) { studioSelfContext('private', event); return; }
+    try { await (studioGate ? studioGate.run(() => handleIncoming('private', event.user_id, event, cfg)) : handleIncoming('private', event.user_id, event, cfg)); } catch (error) { log('处理私聊消息出错:', error?.message ?? error); }
   });
   bot.onGroupMessage(async (event) => {
-    if (event.sender?.user_id === event.self_id || event.user_id === event.self_id) return;
-    try { await handleIncoming('group', event.group_id, event, cfg); } catch (error) { log('处理群消息出错:', error?.message ?? error); }
+    if (String(event.sender?.user_id ?? event.user_id) === String(event.self_id)) { studioSelfContext('group', event); return; }
+    try { await (studioGate ? studioGate.run(() => handleIncoming('group', event.group_id, event, cfg)) : handleIncoming('group', event.group_id, event, cfg)); } catch (error) { log('处理群消息出错:', error?.message ?? error); }
   });
   bot.onNotice('notify', async (event) => {
     try { await handlePokeNotice(event); } catch (error) { log('处理拍一拍事件出错:', error?.message ?? error); }

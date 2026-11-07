@@ -1,11 +1,27 @@
 import { redact, revision } from './config-store.mjs';
 import { SERVICE_IDS } from './integrations.mjs';
 import { CHAT_TOOL_IDS } from './chat-tools.mjs';
+import crypto from 'node:crypto';
 
 export class DemoIntegrations {
   constructor() {
     this.events = [{ time: new Date().toISOString(), message: '离线演示：所有操作只影响模拟状态', level: 'info' }];
     this.jobs = new Map(); this.running = new Set(['dsh', 'snowluma', 'qq-main', 'qq-small']);
+    this.replyState = { enabled: false, epoch: 0, pending: false, adapters: [{ channel: 'qq-main', online: true }, { channel: 'qq-small', online: true }, { channel: 'wechat-personal', online: true }] };
+    this.replyControl = { snapshot: async () => structuredClone(this.replyState), set: async (enabled, epoch) => {
+      if (typeof enabled !== 'boolean' || epoch !== this.replyState.epoch) throw Object.assign(new Error('接管状态已变化。'), { status: 409 });
+      this.replyState = { ...this.replyState, enabled, epoch: epoch + 1 }; return structuredClone(this.replyState);
+    } };
+    const exportJobs = [];
+    this.exports = {
+      qqList: async () => ({ account: '10000001', contacts: [{ id: '1:demo-friend', uid: 'demo-friend', name: '测试好友', chatType: 1 }, { id: '2:demo-group', uid: 'demo-group', name: '测试群聊', chatType: 2 }] }),
+      accounts: async () => ({ accounts: [{ account: 'example_account_ab12', wxid: 'demo_wechat', dbDir: 'D:/Demo/xwechat_files' }], localAsr: true, voiceDecoder: true }),
+      wechatList: async () => ({ contacts: [{ username: 'demo_friend', name: '测试微信好友', is_group: false }] }),
+      create: async body => { const job = { id: crypto.randomUUID(), channel: body.channel, status: 'running', progress: 35, message: '离线演示：正在处理合成记录', createdAt: new Date().toISOString() }; exportJobs.unshift(job); return job; },
+      list: async () => ({ jobs: exportJobs }),
+      cancel: async id => { const job = exportJobs.find(row => row.id === id); if (!job) throw new Error('任务不存在'); job.status = 'cancelled'; job.message = '演示任务已取消'; return job; },
+      open: async () => ({ opened: true, demo: true }),
+    };
     this.documents = {
       'qq-main': { instanceId: 'main', ownerQQ: 10000001, consolePort: 3100, stateDir: 'state-main', snowluma: { expectedSelfQQ: '10000001', homeDir: 'D:/Demo/SnowLuma', httpUrl: 'http://127.0.0.1:3000', wsUrl: 'ws://127.0.0.1:3001', accessToken: 'demo-token-not-a-real-secret' }, dsh: { provider: 'deepseek-official', model: 'deepseek-flash', reasoningEffort: 'max' }, allow: { private: [10000002, 10000003], groups: [] }, deny: { private: [], groups: [] }, allowAllWhenEmpty: false, sendDelayMs: 300, role: { maxInjectChars: 6000 }, socialV2: { autoReplyCheckMs: 30000, agentPreset: 'qq-chat-v2', enabled: true } },
       'wechat-settings': { wechat: { master_chat: '测试好友', self_nick: '测试本人', self_nick_aliases: [], bot_account: 'example_account_ab12', group_chats: [], ignore_self: true }, llm: { group_default: 'harness', dsh_timeout: 240 }, behavior: { group_active_speak: false, ack_message: '', max_reply_chars: 1500, max_history_msgs: 20 } },
@@ -21,10 +37,11 @@ export class DemoIntegrations {
     this.role = '本人风格'; this.roleMode = 'active'; this.roleText = '# 本人风格\n\n这是离线演示人物卡，不来自真实聊天。'; this.authenticated = false;
   }
   event(message) { this.events.push({ time: new Date().toISOString(), message, level: 'info' }); }
+  prepareQqExport() { this.replyState.enabled = false; this.replyState.epoch++; return this.operate('stop', ['qq-main','qq-small','snowluma']); }
   async snapshot() {
     const names = ['DeepSeek Harness', 'SnowLuma', 'QQ 大号代聊', 'QQ 小号助手', '微信个人号代聊'];
     return { demo: true, localOnly: true, dshUrl: 'http://127.0.0.1:3080', snowUrl: 'http://127.0.0.1:5099', snowAuthenticated: this.authenticated,
-      tools: CHAT_TOOL_IDS.map(id => ({ id, name: id, state: this.running.has(id) ? 'running' : 'stopped' })),
+      replyControl: await this.replyControl.snapshot(), tools: CHAT_TOOL_IDS.map(id => ({ id, name: id, state: this.running.has(id) ? 'running' : 'stopped' })),
       wechatReady: { ready: true, detail: '演示账号已配置' }, events: this.events, jobs: [...this.jobs.values()], generatedAt: new Date().toISOString(),
       services: SERVICE_IDS.map((id, index) => ({ id, name: names[index], description: ['桥接共用基础服务', 'QQ 接入与 OneBot 网关', '本人 QQ 的白名单好友', '管理员独立助手', '指定好友与群聊'][index], state: this.running.has(id) ? 'running' : 'stopped', detail: this.running.has(id) ? '离线模拟运行中' : '尚未启动', canStop: id !== 'dsh', canStart: true, pids: this.running.has(id) ? [1000 + index] : [], url: id === 'snowluma' ? 'http://127.0.0.1:5099' : null })) };
   }

@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+from wechat_agent.infra.studio_reply import studio_task
+
 import threading
 from datetime import datetime, timedelta
 
@@ -93,6 +95,7 @@ class ReminderService:
                 best = due
         return best
 
+    @studio_task
     def _fire(self, now: datetime) -> None:
         window = timedelta(minutes=self._s.behavior.catchup_window_minutes)
         for chat_id, nick in list(self._targets.items()):

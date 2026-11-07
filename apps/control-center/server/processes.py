@@ -63,6 +63,15 @@ def inspect(layout):
 
 
 request = json.load(sys.stdin)
+if request.get('action') == 'worker-alive':
+    worker = request.get('worker', {})
+    alive = False
+    try:
+        proc = psutil.Process(int(worker['pid']))
+        alive = abs(proc.create_time() - float(worker['created'])) < .05 and norm(request['layout'].get('exportWorkerEntry')) in {norm(arg) for arg in proc.cmdline() if os.path.isabs(arg)}
+    except (psutil.Error, OSError, KeyError, TypeError, ValueError): pass
+    print(json.dumps({'alive': alive}))
+    sys.exit(0)
 items = inspect(request['layout'])
 if request.get('action') == 'stop':
     expected = request['process']

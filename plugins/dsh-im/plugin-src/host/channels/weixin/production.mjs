@@ -1,3 +1,4 @@
+import { createStudioControl } from '../../../../src/studio-control.mjs';
 import { getImageInputSettingsStore } from '../../../../src/channels/shared/image-input-settings-store.mjs';
 import { unlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -184,6 +185,7 @@ export async function createProductionController(ctx, config = {}, internals = {
         botId, workspaces, state, agentPresetCatalog,
       });
       return new Runtime({
+        studioControl: createStudioControl(import.meta.url, `weixin-${botId}`),
         diagnostics,
         api,
         config: accountConfig,

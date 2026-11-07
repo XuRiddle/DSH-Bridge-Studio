@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+from wechat_agent.infra.studio_reply import studio_task
+
 from wechat_agent.config import Settings
 from wechat_agent.domain.message import truncate_text
 from wechat_agent.logging_setup import log, new_trace_id, set_trace_id
@@ -21,6 +23,7 @@ class PrivatePipeline:
         self._sender = sender
         self._s = settings
 
+    @studio_task
     def handle(self, chat_id: str, msg: dict, listener=None) -> None:
         set_trace_id(new_trace_id())
         try:

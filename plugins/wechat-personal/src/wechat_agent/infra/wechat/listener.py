@@ -6,6 +6,9 @@
 """
 from __future__ import annotations
 
+import threading
+from wechat_agent.infra.studio_reply import get_gate, is_paused_error
+
 from wechatauto.db import Listener
 
 from wechat_agent.infra.wechat.db import DBAdapter
@@ -24,11 +27,37 @@ class ListenerAdapter:
         if chat_id in self._callbacks:
             log(f"  ⚠️ [监听] 会话已注册，跳过：{chat_id}", "warning")
             return
+        gate = get_gate()
+        if gate:
+            lock = threading.Lock()
+            original = callback
+            def controlled(message, listener):
+                replay = message.get('_studio_replay', False)
+                parsed = self._db.parse_group_msg(message.get('content') or '')
+                own = self._db.is_self_sender(message, parsed.sender_id)
+                if not replay:
+                    gate.record(chat_id, message, 'self' if own else 'peer')
+                if own or not gate.valid():
+                    return
+                lease = gate.lease()
+                with lock:
+                    try:
+                        gate.active_keys.add(chat_id)
+                        with gate.operation(lease):
+                            return original(message, listener)
+                    except Exception as error:
+                        if not is_paused_error(error): raise
+                    finally:
+                        gate.active_keys.discard(chat_id)
+            callback = controlled
+            gate.callbacks[chat_id] = controlled
         self._lst.add_listener(chat_id, callback)
         self._callbacks[chat_id] = callback
 
     def detach(self, chat_id: str) -> None:
         """动态移除某会话的监听（Web 会话管理用）。"""
+        gate = get_gate()
+        if gate: gate.callbacks.pop(chat_id, None)
         cb = self._callbacks.pop(chat_id, None)
         if cb is not None:
             self._lst.remove_listener(chat_id, cb)
@@ -39,10 +68,14 @@ class ListenerAdapter:
         return list(self._callbacks.keys())
 
     def start(self) -> None:
+        gate = get_gate()
+        if gate: gate.watch()
         self._lst.start()
         log("  ├ [监听] 已启动")
 
     def stop(self) -> None:
+        gate = get_gate()
+        if gate: gate.close()
         self._lst.stop()
 
     @property

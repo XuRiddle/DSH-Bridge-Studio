@@ -13,6 +13,8 @@
 """
 from __future__ import annotations
 
+from wechat_agent.infra.studio_reply import get_gate, is_paused_error
+
 import queue
 import threading
 import time
@@ -25,6 +27,8 @@ from wechat_agent.logging_setup import log
 class SenderQueue:
     def __init__(self, max_size: int = 50, retry: int = 1,
                  interactive: bool = False, max_chars: int = 1500):
+        self._gate = get_gate()
+        self._task_lease = None
         self._q: queue.Queue = queue.Queue()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -38,6 +42,7 @@ class SenderQueue:
 
     def enqueue(self, target: str, text: str, *,
                 chat_id: str = "", drop_ok: bool = False) -> None:
+        if self._gate and (not self._gate.valid() or str(text).strip() == "[STUDIO_NO_REPLY]"): return
         text = truncate_text(text, self._max_chars)
         if self._q.qsize() >= self._max_size:
             if drop_ok:
@@ -45,7 +50,7 @@ class SenderQueue:
                 return
             # 关键消息也塞入（队列会被 worker 逐步消化）
             log(f"  ⚠️ 发送队列已满，但仍入队关键消息（→ {target}）", "warning")
-        self._q.put((target, text, chat_id))
+        self._q.put((target, text, chat_id, self._gate.lease() if self._gate else None))
 
     # ---- 生命周期 ----
 
@@ -74,7 +79,8 @@ class SenderQueue:
         log("  ├ [发送] 发送队列已启动，预热微信窗口/UIA（首次约 10-30s，仅一次）...")
         t0 = time.time()
         try:
-            self._ensure_gui()
+            if self._gate is None:
+                self._ensure_gui()
             log(f"  ├ [发送] 预热完成（{time.time() - t0:.1f}s），后续发送走快速路径")
         except Exception as e:
             log(f"  ⚠️ [发送] 预热失败（{e}），首次发送时重试", "warning")
@@ -109,7 +115,9 @@ class SenderQueue:
 
     _MAX_INTERACTIVE_RETRIES = 5
 
-    def _send_with_retry(self, target: str, text: str, chat_id: str) -> None:
+    def _send_with_retry(self, target: str, text: str, chat_id: str, lease=None) -> None:
+        self._task_lease = lease
+        if self._gate and not self._gate.valid(lease): return
         t0 = time.time()
         interactive_rounds = 0
         while True:
@@ -121,6 +129,7 @@ class SenderQueue:
                         return
                 except Exception as e:
                     # 会话/驱动可能已失效：丢弃实例，下次发送重建
+                    if is_paused_error(e): return
                     self._gui = None
                     log(f"  ⚠️ [发送] → {target} 异常：{e}", "warning")
                 time.sleep(2)
@@ -141,6 +150,12 @@ class SenderQueue:
                 return
 
     def _send_via_uia(self, text: str, target: str) -> bool:
+        if self._gate:
+            with self._gate.send(self._task_lease):
+                return self._send_via_uia_inner(text, target)
+        return self._send_via_uia_inner(text, target)
+
+    def _send_via_uia_inner(self, text: str, target: str) -> bool:
         """纯 UIA 发送：打开目标会话 → 输入文字 → 回车。任一步失败返回 False。"""
         try:
             gui = self._ensure_gui()
@@ -148,6 +163,7 @@ class SenderQueue:
             log(f"  ✗ [发送] 微信窗口初始化失败：{e}", "error")
             return False
 
+        if self._gate: self._gate.check(self._task_lease)
         uia = gui._get_uia()
         if uia is None:
             log("  ✗ [发送] UIA 引擎不可用", "warning")
@@ -157,7 +173,9 @@ class SenderQueue:
             if not uia.open_chat(target):
                 log(f"  ✗ [发送] 打开会话失败 目标='{target}'（当前='{cur}'）", "warning")
                 return False
-        if not uia.send_text(text):
+        if self._gate: self._gate.check(self._task_lease)
+        sent = uia.send_text(text)
+        if not sent:
             log(f"  ✗ [发送] 输入/发送失败 目标='{target}'", "warning")
             return False
         return True

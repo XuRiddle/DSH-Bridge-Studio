@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+from wechat_agent.infra.studio_reply import studio_task
+
 import queue
 import threading
 
@@ -74,6 +76,7 @@ class SummaryService:
                 with self._guard:
                     self._working.discard(chat_id)
 
+    @studio_task
     def summarize(self, chat_id: str) -> bool:
         ctx = self._store.load_context(chat_id)
         if not ctx:

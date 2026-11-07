@@ -28,6 +28,7 @@ export class WindowsPlatform {
     return this.pending;
   }
   async stop(process) { const result = await this.helper({ action: 'stop', process }); this.cachedAt = 0; return result; }
+  async workerAlive(pid, created) { return (await this.helper({ action: 'worker-alive', worker: { pid, created } })).alive; }
   start({ exe, args = [], cwd, env = {}, log, gui = false }) {
     if (!fs.existsSync(exe)) throw new Error('程序或运行环境不存在，请检查本机安装路径。');
     fs.mkdirSync(path.dirname(log), { recursive: true });

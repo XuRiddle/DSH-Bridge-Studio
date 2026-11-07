@@ -32,7 +32,7 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       const url = new URL(request.url, `http://${hostHeader}`);
       if (url.pathname === '/health' && request.method === 'GET') return send(200, { app: 'dsh-bridge-control-center', version: '1.0.0', demo });
       if (url.pathname === '/favicon.ico') { response.writeHead(204, headers); response.end(); return; }
-      if (['/', '/app.js', '/style.css'].includes(url.pathname) && request.method === 'GET') {
+      if (['/', '/app.js', '/exports-ui.js', '/style.css'].includes(url.pathname) && request.method === 'GET') {
         const file = path.join(layout.appRoot, 'public', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
         const content = await fs.readFile(file);
         response.writeHead(200, { ...headers, 'content-type': url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : url.pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8',
@@ -48,10 +48,23 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       const body = request.method === 'GET' ? null : await readBody(request);
       let match;
       if (request.method === 'GET' && url.pathname === '/api/status') return send(200, await manager.snapshot(url.searchParams.get('refresh') === '1'));
+      if (url.pathname === '/api/reply-control') {
+        if (request.method === 'GET') return send(200, await manager.replyControl.snapshot());
+        if (request.method === 'PUT') return send(200, await manager.replyControl.set(body.enabled, body.epoch));
+      }
+      if (request.method === 'GET' && url.pathname === '/api/exports/qq/contacts') return send(200, await manager.exports.qqList());
+      if (request.method === 'GET' && url.pathname === '/api/exports/wechat/accounts') return send(200, await manager.exports.accounts());
+      if (request.method === 'POST' && url.pathname === '/api/exports/wechat/contacts') return send(200, await manager.exports.wechatList(body));
+      if (url.pathname === '/api/exports/jobs') {
+        if (request.method === 'GET') return send(200, await manager.exports.list());
+        if (request.method === 'POST') return send(202, await manager.exports.create(body));
+      }
+      if ((match = /^\/api\/exports\/jobs\/([a-f0-9-]{36})\/(cancel|open)$/.exec(url.pathname)) && request.method === 'POST') return send(200, await manager.exports[match[2]](match[1]));
       if (request.method === 'POST' && url.pathname === '/api/services') {
         if (!['start', 'stop', 'restart'].includes(body.action) || !Array.isArray(body.ids) || !body.ids.length || body.ids.length > 10 || body.ids.some(id => !SERVICE_IDS.includes(id))) throw new Error('启停请求无效。');
         return send(202, manager.operate(body.action, [...new Set(body.ids)]));
       }
+      if (request.method === 'POST' && url.pathname === '/api/prepare-qq-export') return send(202, manager.prepareQqExport());
       if (request.method === 'POST' && url.pathname === '/api/chat-tools') return send(202, manager.operateTools(body.action, body.ids));
       if ((match = /^\/api\/config\/([a-z-]+)$/.exec(url.pathname))) {
         if (request.method === 'GET') return send(200, await manager.config(match[1]));
@@ -69,6 +82,7 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       if (request.method === 'GET' && url.pathname === '/api/snowluma/processes') return send(200, redact(await manager.snowCall('/api/processes')));
       if (request.method === 'POST' && url.pathname === '/api/snowluma/hook') {
         if (!Number.isInteger(body.pid) || body.pid < 1 || !['load', 'unload', 'refresh'].includes(body.action)) throw new Error('QQ 接入操作无效。');
+        if (body.action !== 'unload' && !demo && (await manager.platform.inspect(true)).some(p => p.qceHost || p.role === 'qce-launcher' || p.role === 'qce-server' && p.ports.includes(40652))) throw new Error('请先退出 QQ 导出框架启动的 QQ，再加载 SnowLuma 接入。');
         return send(200, redact(await manager.snowCall(`/api/processes/${body.pid}/${body.action}`, 'POST', {})));
       }
       if (request.method === 'POST' && url.pathname === '/api/weixin') return send(200, await manager.weixin(body.method, body.payload || {}));
