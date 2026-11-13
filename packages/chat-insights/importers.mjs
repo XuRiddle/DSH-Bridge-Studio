@@ -8,6 +8,26 @@ import { inflateRawSync, crc32 } from 'node:zlib';
 export const hash = value => crypto.createHash('sha256').update(typeof value === 'string' || Buffer.isBuffer(value) ? value : JSON.stringify(value)).digest('hex');
 export const json = text => JSON.parse(String(text).replace(/^\uFEFF/, ''));
 const MAX_JSON = 256 * 1024 * 1024;
+function textDocument(text,name,options){
+  const messages=[],names=new Set();let current=null,ignored=0;
+  for(const line of text.replace(/^\uFEFF/,'').split(/\r?\n/)){
+    const match=/^(\d{4}[-/]\d{2}[-/]\d{2}[ T]\d{2}:\d{2}(?::\d{2})?)\s*\|\s*(.{1,120}?)[：:]\s?(.*)$/.exec(line);
+    if(match){current={sender:match[2].trim(),timestamp:timestamp(match[1].replaceAll('/','-')),type:0,content:match[3]};if(!Number.isFinite(current.timestamp))throw new Error('TXT含无效日期。');messages.push(current);names.add(current.sender);}
+    else if(current)current.content+='\n'+line;
+    else if(line.trim())ignored++;
+  }
+  if(!messages.length)throw new Error('TXT需为“YYYY-MM-DD HH:mm:ss | 发送者：内容”格式；其他格式请使用JSON导出。');
+  if(names.size>2)throw new Error('TXT出现超过两个署名，请改用带稳定账号ID的双人JSON导出。');
+  for(const m of messages){const content=m.content.trim(),quote=m.content.indexOf('\n    ↳ 引用 ');if(quote>=0){m.content=m.content.slice(0,quote).trim();m.type=m.content==='[引用回复]'?26:25;}
+    else if(/^\[(图片|image)\]$/i.test(content))m.type=1;else if(/^\[(语音|voice|audio)\]$/i.test(content))m.type=2;else if(/^\[(表情|表情包|emoji)\]$/i.test(content))m.type=5;else if(/^\[(视频|video)\]$/i.test(content))m.type=3;else if(/^\[(引用|转发)/.test(content))m.type=26;}
+  return {chatlab:{version:'0.0.2'},meta:{name,platform:'text',type:'private',ownerId:options.selfId},members:[...names].map(id=>({platformId:id,accountName:id})),messages,textImport:{ignoredPreambleLines:ignored,warning:'TXT按文件署名识别身份；引用、媒体和稳定ID可能缺失，建议优先使用JSON。'}};
+}
+function jsonlDocument(text){
+  const rows=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim()).map(json),header=rows[0];
+  if(header?._type!=='header'||!header.chatlab)throw new Error('独立JSONL需包含ChatLab header；QCE分片请连同manifest.json上传。');
+  if(rows.slice(1).some(r=>!['member','message'].includes(r._type)))throw new Error('JSONL含未知记录类型。');
+  return {...header,members:rows.filter(r=>r._type==='member'),messages:rows.filter(r=>r._type==='message')};
+}
 export async function within(file, roots) {
   const actual = await fsp.realpath(file);
   for (const root of roots) {
@@ -103,7 +123,9 @@ export async function loadExport(input, roots, options = {}, progress = () => {}
     archive = zipEntries(bytes); const manifests = [...archive.keys()].filter(n => /(^|\/)manifest\.json$/i.test(n));
     if (manifests.length !== 1) throw new Error('ZIP 需包含一个完整导出清单；HTML-only ZIP 请重新导出 JSON/JSONL。');
     entry = manifests[0]; doc = json(archive.get(entry));
-  } else doc = json(bytes);
+  } else if(file.toLowerCase().endsWith('.txt'))doc=textDocument(bytes.toString('utf8'),path.basename(file),options);
+  else if(file.toLowerCase().endsWith('.jsonl'))doc=jsonlDocument(bytes.toString('utf8'));
+  else doc = json(bytes);
   if (!doc || typeof doc !== 'object') throw new Error('聊天记录必须是结构化 JSON。');
   const format = doc.chatlab ? 'chatlab' : doc.chatInfo ? 'qq' : doc.chat_type || doc.exporter_version ? 'wechat' : null;
   if (!format) throw new Error('未识别到 QCE、微信 chat_full_parsed 或 ChatLab 格式。');
@@ -111,6 +133,7 @@ export async function loadExport(input, roots, options = {}, progress = () => {}
   if (['group', '群聊'].includes(String(info.type ?? doc.chat_type))) throw new Error('本模块用于双人私聊；群聊不能直接当成双方互动。');
   const header = { format, platform: format === 'chatlab' ? info.platform || 'other' : format, name: info.name || doc.chat_name || path.basename(path.dirname(file)),
     selfId: scalarId(info.selfUid ?? info.ownerId), peerId: scalarId(info.peerUid ?? info.peerUin), account: scalarId(info.selfUin ?? info.ownerId), contentHash: sourceHash };
+  if(doc.textImport)header.importWarning=doc.textImport.warning;
   if (format === 'wechat') {
     const senders = new Set((doc.messages || []).filter(m => m.is_self === true && (!m.sender_status || m.sender_status === 'resolved')).map(m => scalarId(m.sender_username)).filter(Boolean));
     if (senders.size === 1) header.selfId = [...senders][0];
@@ -155,5 +178,6 @@ export async function loadExport(input, roots, options = {}, progress = () => {}
   const quality = { rawRows: rawCount, unknownSenders: rows.filter(m=>!m.system&&m.actor==='unknown').length, invalidTimes: rows.filter(m=>!Number.isFinite(m.ts)||m.ts<946684800000||m.ts>Date.now()+86400000).length,
     missingStableIds: rows.filter(m=>!m.hasStableId).length, untranscribedAudio: rows.filter(m=>m.type==='audio'&&!m.text).length, unexaminedImages: rows.filter(m=>m.type==='image').length,
     systemRows: rows.filter(m=>m.system).length, recalledRows: rows.filter(m=>m.recalled).length, coverage: '仅代表本次提供的导出范围；不证明云端或线下记录完整。' };
-  return { header, participants: [...participants].map(([id,count])=>({id,count})), rows, sources, quality, digest: hash(sources.map(s=>s.sha256)) };
+  const labels=new Map((doc.members||[]).map(m=>[String(m.platformId),String(m.accountName||m.platformId)]));
+  return { header, participants: [...participants].map(([id,count])=>({id,count,name:labels.get(id)||id})), rows, sources, quality, digest: hash(sources.map(s=>s.sha256)) };
 }

@@ -6,25 +6,15 @@ import { analyze, questionPrompt } from './pipeline.mjs';
 import { callModel } from './provider.mjs';
 import { parseModelJson } from './contract.mjs';
 import { validateScope } from './metrics.mjs';
+import { generateNarrative } from './narrative.mjs';
+import { demoCompletion } from './demo-model.mjs';
 const abort=new AbortController(),flag=new Int32Array(workerData.cancelBuffer),check=()=>{if(Atomics.load(flag,0)){const error=new Error('分析已取消。');error.name='AbortError';throw error;}},send=data=>parentPort.postMessage(data);
 parentPort.on('message',msg=>{if(msg==='cancel')abort.abort();});
 let store;
 try{
   const {action,request,roots,dbFile,provider,layout,workDir}=workerData;
   const model=async prompt=>{
-    if(workerData.demo){
-      if(action==='test')return '{"events":[]}';
-      if(action==='question')return JSON.stringify({answer:'合成示例：可比较双方的主动联系、生活分享与回应。此回答为离线演示，不是模型对真实聊天的判断。',citations:[]});
-      const data=JSON.parse(prompt.slice(prompt.lastIndexOf('\nDATA_JSON\n')+11)),events=[];
-      for(const m of data.messages){
-        let kind,spontaneity='na',relatedIds=[];
-        if(/公园|面试过了|新菜|心情也不太好/.test(m.text)){kind='life_share';spontaneity=/面试过了|公园/.test(m.text)?'prompted':'spontaneous';}
-        else if(/面试怎么样|项目顺利/.test(m.text))kind='care';
-        else if(/给我看看|怎么做的|辛苦/.test(m.text)){kind='response';const all=[...data.context,...data.messages],at=all.findIndex(x=>x.id===m.id),prior=all.slice(0,at).reverse().find(x=>x.actor!==m.actor);if(prior)relatedIds=[prior.id];else continue;}
-        else if(/一起吃饭/.test(m.text))kind='invitation';
-        if(kind)events.push({kind,actor:m.actor,spontaneity,topic:'合成示例事件',messageIds:[m.id],relatedIds,reason:'离线演示规则产生，仅用于检查网页与证据校正流程。'});
-      }return JSON.stringify({events});
-    }
+    if(workerData.demo)return demoCompletion(prompt,action);
     return callModel(provider,prompt,{signal:abort.signal,layout,workDir,onChild:pid=>send({type:'child',pid})});
   };
   let result;
@@ -36,6 +26,7 @@ try{
   }else{
     store=new InsightStore(dbFile);
     if(action==='analyze')result=await analyze(store,{...request,provider:workerData.demo?{...provider,mode:'api',model:'offline-synthetic-example',baseUrl:'http://127.0.0.1/demo'}:provider},{model,check,progress:event=>send({type:'progress',...event})});
+    else if(action==='report')result=await generateNarrative(store,request.analysisId,{provider,model,check,progress:event=>send({type:'progress',...event})});
     else if(action==='question'){
       const report=store.report(request.analysisId),messages=store.messages(report.dataset.id,validateScope(report.analysis.scope),report.analysis.version),built=questionPrompt(report,messages,request.question),value=parseModelJson(await model(built.prompt));
       if(typeof value.answer!=='string'||value.answer.length>18000||!Array.isArray(value.citations)||value.citations.some(id=>!built.allowedIds.has(id)))throw new Error('回答缺少有效证据或引用了范围外的原文。');

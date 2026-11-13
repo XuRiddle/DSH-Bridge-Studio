@@ -36,7 +36,7 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       const url = new URL(request.url, `http://${hostHeader}`);
       if (url.pathname === '/health' && request.method === 'GET') return send(200, { app: 'dsh-bridge-control-center', version: '1.0.0', demo });
       if (url.pathname === '/favicon.ico') { response.writeHead(204, headers); response.end(); return; }
-      if (['/', '/app.js', '/exports-ui.js', '/insights-ui.js', '/style.css'].includes(url.pathname) && request.method === 'GET') {
+      if (['/', '/app.js', '/exports-ui.js', '/insights-ui.js', '/insights-visuals.js', '/insights-upload.js', '/style.css'].includes(url.pathname) && request.method === 'GET') {
         const file = path.join(layout.appRoot, 'public', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
         const content = await fs.readFile(file);
         response.writeHead(200, { ...headers, 'content-type': url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : url.pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8',
@@ -49,6 +49,8 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       if (origin && origin !== `http://${hostHeader}`) return send(403, { error: '只接受本机控制台的同源请求。' });
       if (!['GET', 'PUT', 'POST'].includes(request.method)) return send(405, { error: '方法不被允许。' });
       if (request.method !== 'GET' && request.headers['x-control-request'] !== '1') return send(403, { error: '缺少控制台请求标记。' });
+      const uploadMatch=/^\/api\/insights\/uploads\/([a-f0-9-]{36})\/file$/.exec(url.pathname);
+      if(uploadMatch&&request.method==='POST'){await insights.ready;return send(200,await insights.uploads.receive(uploadMatch[1],url.searchParams.get('path'),request));}
       const body = request.method === 'GET' ? null : await readBody(request);
       if (await routeInsights({ request, response, url, body, insights, send, headers })) return;
       let match;

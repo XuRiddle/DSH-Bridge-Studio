@@ -11,7 +11,7 @@ description: Read-only analysis of selected QQ and WeChat conversations already 
 2. `node scripts/chat-insights-cli.mjs overview DATASET_ID` 获取程序计算的消息量、发言次数、主动开场、范围、覆盖、导入来源与可用语义报告。
 3. `node scripts/chat-insights-cli.mjs report ANALYSIS_ID` 获取话题、分享、关心、回应、邀约、支持和修复的结构化事件及复核状态。
 4. 有需要时使用 `node scripts/chat-insights-cli.mjs evidence ANALYSIS_ID EVENT_ID` 查看该事件原文及相邻上下文。引用消息 ID 和时间，明确是模型提议还是已人工复核。
-5. `messages DATASET_ID` 只返回首80条，不代表全量。不要把抽样片段概括成全量次数。完整事件标注请在控制台选择范围、运行语义分析，由脚本逐批处理。
+5. `messages DATASET_ID` 只返回首80条，不代表全量。不要把抽样片段概括成全量次数。完整事件标注请在控制台选择范围、生成AI报告，由脚本逐批处理。
 
 账号口径包含 DSH 代发，不分离真人和机器人。先联系、提出新话题、自发分享、被问后分享、关注回访、回应承接分别解释。消息多、回复快、开场比例接近一半都不能直接证明在意或关系健康。没有观察到回复不得说成已读不回，不做人格、依恋诊断或爱意概率预测。
 

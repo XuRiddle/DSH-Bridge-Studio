@@ -3,12 +3,16 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node server/index.mjs",
     "demo": "node server/index.mjs --demo --port=3191",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check server/index.mjs && node --check server/integrations.mjs && node --check public/app.js && node --check public/insights-ui.js && node --check server/chat-insights.mjs && node --check server/insights-routes.mjs && node --check ../../packages/chat-insights/worker.mjs && node --check ../../packages/chat-insights/pipeline.mjs"
+    "check": "node --check server/index.mjs && node --check server/integrations.mjs && node --check public/app.js && node --check public/insights-ui.js && node --check server/chat-insights.mjs && node --check server/insights-routes.mjs && node --check ../../packages/chat-insights/worker.mjs && node --check ../../packages/chat-insights/pipeline.mjs && node --check public/insights-visuals.js && node --check public/insights-upload.js && node --check server/insights-uploads.mjs && node --check ../../packages/chat-insights/narrative.mjs"
   },
-  "dependencies": { "js-yaml": "4.3.2" }
+  "dependencies": {
+    "js-yaml": "4.3.2"
+  }
 }

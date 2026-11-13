@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 export function validateProvider(value={}){
   const mode=value.mode||'dsh';if(!['dsh','api'].includes(mode))throw new Error('AI 连接方式必须为 DSH 或兼容 API。');
   const out={mode,baseUrl:String(value.baseUrl||''),model:String(value.model||''),apiKey:String(value.apiKey||''),timeoutSeconds:Number(value.timeoutSeconds||240),batchMessages:Number(value.batchMessages||60),batchChars:Number(value.batchChars||11000),maxTokens:Number(value.maxTokens||8192)};
+  if(/[\r\n\0]/.test(out.apiKey)||out.apiKey.includes('•'))throw new Error('请填写实际API Key，不能保存打码占位内容。');
   if(!Number.isInteger(out.timeoutSeconds)||out.timeoutSeconds<15||out.timeoutSeconds>900)throw new Error('AI 超时需为 15–900 秒。');
   if(!Number.isInteger(out.batchMessages)||out.batchMessages<10||out.batchMessages>160||!Number.isInteger(out.batchChars)||out.batchChars<4000||out.batchChars>30000||!Number.isInteger(out.maxTokens)||out.maxTokens<1024||out.maxTokens>32000)throw new Error('批次需为10–160条、4000–30000字符，API输出上限为1024–32000 tokens。');
   if(mode==='dsh'){for(const k of ['dshProvider','dshModel','dshReasoningEffort'])if(typeof value[k]==='string'&&value[k].length<=200)out[k]=value[k];}

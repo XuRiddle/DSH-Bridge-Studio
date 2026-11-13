@@ -4,9 +4,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { hash, json } from './importers.mjs';
 import { statistics, semanticCounts, validateScope, coverage } from './metrics.mjs';
 import { validateEvent, PROMPT_VERSION } from './contract.mjs';
+import { behaviorMetrics,replyQualityMetrics } from './behavior.mjs';
 
 export class InsightStore {
-  constructor(file,{readOnly=false}={}){if(readOnly){this.db=new DatabaseSync(file,{readOnly:true});this.db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=8000;');return;}fs.mkdirSync(path.dirname(file),{recursive:true});this.db=new DatabaseSync(file);this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=8000;
+  constructor(file,{readOnly=false}={}){if(readOnly){this.db=new DatabaseSync(file,{readOnly:true});this.db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=8000;');this.hasFindings=Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='findings'").get());return;}fs.mkdirSync(path.dirname(file),{recursive:true});this.db=new DatabaseSync(file);this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=8000;
     CREATE TABLE IF NOT EXISTS datasets(id TEXT PRIMARY KEY,meta TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 0,updated TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS messages(dataset TEXT NOT NULL,id TEXT NOT NULL,ts INTEGER NOT NULL,actor TEXT NOT NULL,fingerprint TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(dataset,id));
     CREATE INDEX IF NOT EXISTS message_time ON messages(dataset,ts);
@@ -14,7 +15,8 @@ export class InsightStore {
     CREATE TABLE IF NOT EXISTS analyses(id TEXT PRIMARY KEY,dataset TEXT NOT NULL,version INTEGER NOT NULL,payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS batches(cache_key TEXT PRIMARY KEY,payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS events(analysis TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(analysis,id));
-    CREATE TABLE IF NOT EXISTS corrections(dataset TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(dataset,id));`);}
+    CREATE TABLE IF NOT EXISTS corrections(dataset TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(dataset,id));
+    CREATE TABLE IF NOT EXISTS findings(analysis TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(analysis,id));`);this.hasFindings=true;}
   close(){this.db.close();}
   transaction(fn){this.db.exec('BEGIN IMMEDIATE');try{const result=fn();this.db.exec('COMMIT');return result;}catch(error){this.db.exec('ROLLBACK');throw error;}}
   importData(data,options={}){
@@ -38,13 +40,20 @@ export class InsightStore {
   }
   dataset(id,required=true){const row=this.db.prepare('SELECT * FROM datasets WHERE id=?').get(id);if(!row){if(required)throw new Error('分析对象不存在。');return null;}return {...row,meta:json(row.meta)};}
   list(){return this.db.prepare('SELECT d.*, (SELECT count(*) FROM messages m WHERE m.dataset=d.id) count FROM datasets d ORDER BY updated DESC').all().map(r=>({...r,meta:json(r.meta)}));}
-  messages(id,scope=validateScope(),version=Number.MAX_SAFE_INTEGER){this.dataset(id);return this.db.prepare("SELECT payload FROM messages WHERE dataset=? AND ts>=? AND ts<=? AND COALESCE(json_extract(payload,'$.importVersion'),0)<=? ORDER BY ts,id").all(id,scope.startMs||0,scope.endMs||8640000000000000,version).map(r=>json(r.payload));}
+  messages(id,scope=validateScope(),version=Number.MAX_SAFE_INTEGER){this.dataset(id);return this.db.prepare("SELECT payload FROM messages WHERE dataset=? AND ts>=? AND ts<=? AND COALESCE(json_extract(payload,'$.importVersion'),0)<=? ORDER BY ts,rowid").all(id,scope.startMs||0,scope.endMs||8640000000000000,version).map(r=>json(r.payload));}
   overview(id,scope={}){const d=this.dataset(id),s=validateScope(scope),messages=this.messages(id,s),imports=this.db.prepare('SELECT payload FROM imports WHERE dataset=?').all(id).map(r=>json(r.payload));
-    return {dataset:d,statistics:statistics(messages,s),quality:coverage(messages),imports,analyses:this.db.prepare('SELECT payload FROM analyses WHERE dataset=? ORDER BY rowid DESC LIMIT 25').all(id).map(r=>json(r.payload))};}
+    return {dataset:d,statistics:statistics(messages,s),behavior:behaviorMetrics(messages,s),quality:coverage(messages),imports,analyses:this.db.prepare('SELECT payload FROM analyses WHERE dataset=? ORDER BY rowid DESC LIMIT 25').all(id).map(r=>json(r.payload))};}
   saveAnalysis(value){this.db.prepare('INSERT INTO analyses VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').run(value.id,value.datasetId,value.version,JSON.stringify(value));return value;}
   analysis(id){const row=this.db.prepare('SELECT payload FROM analyses WHERE id=?').get(id);if(!row)throw new Error('该分析报告不存在。');return json(row.payload);}
   cache(key,value){if(value===undefined){const row=this.db.prepare('SELECT payload FROM batches WHERE cache_key=?').get(key);return row?json(row.payload):null;}this.db.prepare('INSERT OR REPLACE INTO batches VALUES(?,?)').run(key,JSON.stringify(value));}
   putEvent(analysisId,event){this.db.prepare('INSERT INTO events VALUES(?,?,?) ON CONFLICT(analysis,id) DO UPDATE SET payload=excluded.payload').run(analysisId,event.id,JSON.stringify(event));}
+  putFinding(analysisId,value){this.db.prepare('INSERT INTO findings VALUES(?,?,?) ON CONFLICT(analysis,id) DO UPDATE SET payload=excluded.payload').run(analysisId,value.id,JSON.stringify(value));}
+  findings(analysisId,events,messages){
+    if(!this.hasFindings)return [];const rows=this.db.prepare('SELECT payload FROM findings WHERE analysis=? ORDER BY rowid').all(analysisId).map(r=>json(r.payload));
+    if(!events){const a=this.analysis(analysisId);events=this.events(analysisId);messages=this.messages(a.datasetId,validateScope(a.scope),a.version);}
+    const answered=new Set(events.filter(e=>e.kind==='response'&&!['dismissed','merged'].includes(e.status)).flatMap(e=>e.answeredIds||[])),times=new Map(messages.map(m=>[m.id,m.ts])),end=messages.reduce((a,m)=>Math.max(a,m.ts),0);
+    return rows.map(f=>f.kind!=='open_question'?f:{...f,resolution:f.evidenceIds.some(id=>answered.has(id))?'answered_later':f.evidenceIds.every(id=>end-(times.get(id)||end)>=86400000)?'no_answer_observed':'insufficient_followup'});
+  }
   events(analysisId){
     const a=this.analysis(analysisId),rows=this.db.prepare('SELECT payload FROM events WHERE analysis=?').all(analysisId).map(r=>json(r.payload));
     const corrections=this.db.prepare('SELECT payload FROM corrections WHERE dataset=?').all(a.datasetId).map(r=>json(r.payload));
@@ -57,7 +66,8 @@ export class InsightStore {
     return effective.map(e=>({...e,revision:hash(e)})).sort((x,y)=>(times.get(x.messageIds[0])||0)-(times.get(y.messageIds[0])||0));
   }
   report(id){const a=this.analysis(id),d=this.dataset(a.datasetId),scope=validateScope(a.scope),messages=this.messages(d.id,scope,a.version),events=this.events(id);
-    return {analysis:a,dataset:d,statistics:statistics(messages,scope),quality:coverage(messages),semantic:semanticCounts(events,messages),events,stale:d.version!==a.version,promptVersion:PROMPT_VERSION};}
+    const behavior=behaviorMetrics(messages,scope),findings=this.findings(id,events,messages),inputHash=hash([a.version,scope,events,findings,d.meta.selfName,d.meta.peerName]);
+    return {analysis:a,dataset:d,statistics:statistics(messages,scope,{legacyIdTieOrder:a.model?.promptVersion==='interaction-events-v1'}),quality:coverage(messages),behavior,responseQuality:replyQualityMetrics(events,behavior),semantic:semanticCounts(events,messages),events,findings,inputHash,narrativeStale:Boolean(a.narrative&&a.narrativeInputHash!==inputHash),stale:d.version!==a.version,promptVersion:a.model?.promptVersion||PROMPT_VERSION};}
   review(analysisId,id,body){
     return this.transaction(()=>{const a=this.analysis(analysisId),events=this.events(analysisId),old=events.find(e=>e.id===id),messages=this.messages(a.datasetId,validateScope(a.scope),a.version);
       if(!old)throw new Error('事件不存在。');if(body.revision!==old.revision)throw Object.assign(new Error('此事件已被其他窗口修改，请重新读取。'),{status:409});

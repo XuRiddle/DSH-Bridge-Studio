@@ -6,8 +6,9 @@ export const KINDS = ['new_topic','life_share','care','response','invitation','s
 export const KIND_NAMES = { new_topic:'新话题', life_share:'生活分享', care:'关注与回访', response:'回应承接', invitation:'邀约', support:'支持与帮助', repair:'分歧修复' };
 export const SPONTANEITIES = ['spontaneous','prompted','mixed','uncertain','na'];
 export function validateScope(input = {}) {
-  const result = { gapMinutes: Number(input.gapMinutes ?? 240), turnSeconds: Number(input.turnSeconds ?? 120), start: input.start || null, end: input.end || null };
+  const result = { gapMinutes: Number(input.gapMinutes ?? 240), turnSeconds: Number(input.turnSeconds ?? 120), followupMinutes:Number(input.followupMinutes??30), start: input.start || null, end: input.end || null };
   if (!Number.isInteger(result.gapMinutes)||result.gapMinutes<5||result.gapMinutes>10080||!Number.isInteger(result.turnSeconds)||result.turnSeconds<1||result.turnSeconds>600) throw new Error('会话间隔需为 5–10080 分钟，短句合并间隔需为 1–600 秒。');
+  if(!Number.isInteger(result.followupMinutes)||result.followupMinutes<1||result.followupMinutes>10080)throw new Error('追发间隔需为1–10080分钟。');
   for (const key of ['start','end']) if (result[key] && !/^\d{4}-\d{2}-\d{2}$/.test(result[key])) throw new Error('日期范围格式必须为 YYYY-MM-DD。');
   result.startMs = result.start ? Date.parse(result.start+'T00:00:00+08:00') : null;
   result.endMs = result.end ? Date.parse(result.end+'T23:59:59.999+08:00') : null;
@@ -15,11 +16,11 @@ export function validateScope(input = {}) {
   return result;
 }
 export const inScope = (m,s) => (!s.startMs || m.ts>=s.startMs)&&(!s.endMs || m.ts<=s.endMs);
-export function coverage(messages){return {selectedRows:messages.length,unknownSenders:messages.filter(m=>m.actor==='unknown'&&!m.system).length,missingStableIds:messages.filter(m=>!m.hasStableId).length,untranscribedAudio:messages.filter(m=>m.type==='audio'&&!m.text).length,unexaminedImages:messages.filter(m=>m.type==='image').length,systemRows:messages.filter(m=>m.system).length,recalledRows:messages.filter(m=>m.recalled).length,coverage:'仅代表所选导出范围；未转写语音、图片和卡片/转发内容未做完整语义理解。'};}
+export function coverage(messages){return {selectedRows:messages.length,unknownSenders:messages.filter(m=>m.actor==='unknown'&&!m.system).length,missingStableIds:messages.filter(m=>!m.hasStableId).length,untranscribedAudio:messages.filter(m=>m.type==='audio'&&!m.text).length,unexaminedImages:messages.filter(m=>m.type==='image').length,otherUnparsed:messages.filter(m=>['other','card','forward'].includes(m.type)&&!m.text).length,systemRows:messages.filter(m=>m.system).length,recalledRows:messages.filter(m=>m.recalled).length,coverage:'仅代表所选导出范围；未转写语音、图片和卡片/转发内容未做完整语义理解。'};}
 const localDate = ts => new Date(ts+8*3600000).toISOString().slice(0,10);
 const median = arr => { const a = [...arr].sort((a,b)=>a-b), n=a.length; return n ? (a[Math.floor((n-1)/2)]+a[Math.floor(n/2)])/2 : null; };
-export function statistics(messages, scope = validateScope()) {
-  const all = messages.filter(m=>inScope(m,scope)), rows = all.filter(m=>!m.system&&!m.recalled).sort((a,b)=>a.ts-b.ts||a.id.localeCompare(b.id));
+export function statistics(messages, scope = validateScope(),{legacyIdTieOrder=false}={}) {
+  const all = messages.filter(m=>inScope(m,scope)), rows = all.filter(m=>!m.system&&!m.recalled).sort((a,b)=>a.ts-b.ts||(legacyIdTieOrder?a.id.localeCompare(b.id):0));
   const side = () => ({ messages:0, characters:0, turns:0, opens:0, types:{}, activeDays:0, replyMedianSeconds:null, replySamples:0, voiceTranscripts:0 });
   const result = { self:side(),peer:side(),monthly:[],hours:Array.from({length:24},(_,hour)=>({hour,self:0,peer:0})),openerEvents:[],scope,observedMessages:all.length,unknownSenders:all.filter(m=>m.actor==='unknown'&&!m.system).length,range: rows.length?{start:rows[0].ts,end:rows.at(-1).ts}:null,
     definitions:{opens:'静默超过所选间隔后的第一位发送者；导出/筛选范围首条无法确定是否真正开场，排除。',turns:'同一发送者连续消息，间隔不超过配置秒数合为一次发言。',reply:'相邻发言换人且间隔不超过 6 小时的时间差，不代表已读或确实回应了上一条。',account:'按账号统计，包含 DSH 代发；不区分真人与自动回复。'} };

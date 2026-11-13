@@ -8,6 +8,9 @@ import { within, hash, json } from '../../../packages/chat-insights/importers.mj
 import { validateProvider } from '../../../packages/chat-insights/provider.mjs';
 import { validateScope } from '../../../packages/chat-insights/metrics.mjs';
 import yaml from 'js-yaml';
+import { InsightUploads } from './insights-uploads.mjs';
+
+export function maskedApiKey(value){const key=String(value||'');return !key?'':key.length<12?'••••••••':(key.length>=16?key.slice(0,3):'')+'••••••••'+key.slice(-4);}
 
 export function desktopModelSelection(text){
   // Cordis patches are arrays and may carry !!js scalar expressions. Treat
@@ -51,9 +54,10 @@ export class InsightManager {
       await fs.writeFile(source,JSON.stringify(doc));const {loadExport}=await import('../../../packages/chat-insights/importers.mjs');const data=await loadExport(source,this.roots,{selfId:'me',peerId:'friend'});
       const imported=this.store.importData(data,{selfName:'我的账号',peerName:'示例好友'});this.demoDataset=imported.datasetId;
     }
+    this.uploads=new InsightUploads(path.join(this.stateRoot,'uploads'));await this.uploads.ready;this.roots=[...this.roots,this.uploads.root];
     this.timer=setInterval(()=>void this.syncExports().catch(error=>{this.autoNotice=cleanError(error);}),6000);this.timer.unref();
   }
-  publicSettings(){const {apiKey,...provider}=this.settings.provider;return {provider:{...provider,hasApiKey:Boolean(apiKey)},paused:Boolean(this.settings.paused),rules:this.settings.rules,receipts:Object.values(this.settings.receipts||{}).slice(-20),revision:hash(this.settings),demo:this.demo};}
+  publicSettings(){const {apiKey,...provider}=this.settings.provider;return {provider:{...provider,hasApiKey:Boolean(apiKey),apiKeyMasked:maskedApiKey(apiKey)},paused:Boolean(this.settings.paused),rules:this.settings.rules,receipts:Object.values(this.settings.receipts||{}).slice(-20),revision:hash(this.settings),demo:this.demo};}
   async control(enabled){await this.ready;if(typeof enabled!=='boolean')throw new Error('分析启停状态无效。');this.settings.paused=!enabled;await this.persistSettings();if(!enabled){for(const j of [...this.jobs.values()])if(!terminal.has(j.status))await this.cancel(j.id);}return this.publicSettings();}
   async persistSettings(){const content=JSON.stringify(this.settings,null,2);const next=this.saving.catch(()=>{}).then(async()=>{const target=path.join(this.stateRoot,'settings.json'),temp=target+'.'+crypto.randomUUID()+'.tmp';await fs.writeFile(temp,content,{mode:0o600});await fs.rename(temp,target);});this.saving=next;await next;}
   async saveSettings(body){
@@ -86,7 +90,8 @@ export class InsightManager {
       for(const entry of entries){visited++;if(entry.isSymbolicLink())continue;const full=path.join(dir,entry.name);if(entry.isDirectory()){if(!/^(media|images|voices|files|videos|analysis|cache)$/i.test(entry.name))await walk(full,depth+1);}
         else if(/\.json$/i.test(entry.name)&&!/^all_chats_index\.json$/i.test(entry.name)||/\.zip$/i.test(entry.name))files.push({path:full,name:entry.name,root:dir});if(files.length>=500)break;}
     };
-    for(const root of this.roots)await walk(root,0);
+    if(this.demo)files.push({path:path.join(this.stateRoot,'example.json'),name:'合成示例聊天',root:this.stateRoot});
+    else for(const root of this.roots)if(root!==this.uploads.root)await walk(root,0);files.push(...await this.uploads.sources());
     let exportJobs=[];if(!this.demo)try{exportJobs=(await this.integrations.exports.list()).jobs.filter(j=>j.status==='completed').map(j=>({id:j.id,channel:j.channel,contactName:j.contactName,format:j.format,createdAt:j.createdAt}));}catch{warnings.push('导出任务列表暂不可读，仍可选择本机文件。');}
     return {files,exportJobs,warnings,truncated:files.length>=500||visited>6000};
   }
@@ -99,13 +104,14 @@ export class InsightManager {
   }
   async create(action,body={}){
     await this.ready;if(this.stopping||this.settings.paused)throw new Error('分析模块已暂停，请先点击“启用分析”或运行启动脚本。');if(this.queue.length>=20)throw new Error('等待中的分析任务过多，请先完成或取消。');
-    if(!['preview','import','analyze','question','test'].includes(action))throw new Error('分析操作无效。');
+    if(!['preview','import','analyze','report','question','test'].includes(action))throw new Error('分析操作无效。');
     let request={};
     if(['preview','import'].includes(action)){
       request=await this.resolveSource(body);for(const key of ['selfId','peerId','selfName','peerName'])if(body[key]!==undefined&&(typeof body[key]!=='string'||body[key].length>200))throw new Error('身份字段无效。');
-      request=Object.fromEntries(['source','exportJobId','selfId','peerId','selfName','peerName','exportAccount','exportContact'].filter(k=>request[k]!==undefined).map(k=>[k,request[k]]));
+      request=Object.fromEntries(['source','exportJobId','selfId','peerId','selfName','peerName','exportAccount','exportContact'].filter(k=>request[k]!==undefined).map(k=>[k,request[k]]));request.analyzeAfterImport=action==='import'&&body.analyzeAfterImport===true;
     }
-    if(action==='analyze'){this.store.dataset(body.datasetId);request={datasetId:body.datasetId,scope:validateScope(body.scope||{})};}
+    if(action==='analyze'){this.store.dataset(body.datasetId);request={datasetId:body.datasetId,scope:validateScope(body.scope||{}),includeReport:body.includeReport!==false};}
+    if(action==='report'){this.store.analysis(body.analysisId);request={analysisId:body.analysisId};}
     if(action==='question'){this.store.analysis(body.analysisId);if(typeof body.question!=='string'||!body.question.trim()||body.question.length>1500)throw new Error('问题需为 1–1500 字。');request={analysisId:body.analysisId,question:body.question};}
     const job={id:crypto.randomUUID(),action,request,status:'queued',message:'已加入本机分析队列',createdAt:new Date().toISOString(),progress:0};this.jobs.set(job.id,job);await this.saveJob(job);this.queue.push(job);void this.pump();return this.publicJob(job);
   }
@@ -114,7 +120,7 @@ export class InsightManager {
     job.status='running';job.startedAt=new Date().toISOString();job.message='正在处理';await this.saveJob(job);
     const workDir=path.join(this.stateRoot,'work',job.id);
     try{
-      const provider=['analyze','question','test'].includes(job.action)?await this.effectiveProvider():{...this.settings.provider};
+      const provider=['analyze','report','question','test'].includes(job.action)?await this.effectiveProvider():{...this.settings.provider};
       const worker=new Worker(new URL('../../../packages/chat-insights/worker.mjs',import.meta.url),{workerData:{action:job.action,request:job.request,roots:this.roots,dbFile:this.dbFile,provider,layout:{dshRoot:this.layout.dshRoot,node:this.layout.node},workDir,cancelBuffer:this.active.cancelBuffer,demo:this.demo}});this.active.worker=worker;
       let lastWrite=Promise.resolve(),error;
       await new Promise((resolve,reject)=>{
@@ -128,7 +134,15 @@ export class InsightManager {
       });
       if(!terminal.has(job.status)){job.status='failed';job.message=error||'分析未返回完整结果。';}
     }catch(error){job.status=job.cancelRequested?'cancelled':'failed';job.message=cleanError(error);}
-    finally{if(this.active?.childPid)try{process.kill(this.active.childPid);}catch{}job.finishedAt=new Date().toISOString();await this.saveJob(job);this.active=null;if(!this.stopping)void this.pump();}
+    finally{
+      if(this.active?.childPid)try{process.kill(this.active.childPid);}catch{}
+      job.finishedAt=new Date().toISOString();this.active=null;
+      if(job.status==='completed'&&job.action==='import'&&job.request.analyzeAfterImport){
+        try{const next=await this.create('analyze',{datasetId:job.result.datasetId});job.result.analysisJobId=next.id;}
+        catch(error){job.message='导入完成，后续分析未启动：'+cleanError(error);}
+      }
+      await this.saveJob(job);if(!this.stopping)void this.pump();
+    }
   }
   async cancel(id){await this.ready;const job=this.jobs.get(id);if(!job||terminal.has(job.status))throw new Error('该任务不存在或已结束。');job.cancelRequested=true;
     if(this.active?.job.id===id){job.status='cancelling';job.message='正在取消并等待本分析进程结束';Atomics.store(new Int32Array(this.active.cancelBuffer),0,1);this.active.worker?.postMessage('cancel');}
