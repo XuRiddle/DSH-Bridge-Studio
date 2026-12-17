@@ -10,7 +10,7 @@ def norm(value):
     return os.path.normcase(os.path.abspath(value)) if value else ''
 
 
-def inspect(layout):
+def inspect(layout, occupied):
     items = []
     possible_names = {'node.exe', 'python.exe', 'pythonw.exe', 'qce-server.exe', 'napimain.exe', 'deepseek harness.exe', 'qq.exe', 'weixin.exe', 'wechat.exe'}
     expected = [('snowEntry', 'snowluma'), ('bridgeEntry', 'qq-bridge'), ('wechatEntry', 'wechat-personal'), ('mainStart', 'qq-launcher'), ('exportEntry', 'wechat-export'), ('qceViewerEntry', 'qq-viewer'), ('controlEntry', 'studio-control'), ('processingEntry', 'record-processing')]
@@ -36,17 +36,22 @@ def inspect(layout):
             if not role: continue
             items.append({'pid': info['pid'], 'ppid': proc.ppid(), 'created': proc.create_time(), 'exe': exe, 'cwd': cwd, 'role': role, 'ports': []})
         except (psutil.Error, OSError): continue
-    if items:
+    if items or occupied is not None:
         trusted_host = {}
         try:
             if layout.get('qceHostRecord'):
                 trusted_host = json.loads(Path(layout['qceHostRecord']).read_text(encoding='utf-8'))
         except (OSError, ValueError): pass
         ports_by_pid = {}
+        # SnowLuma may serve OneBot from the attached QQ process itself.
+        onebot_hosts = {item['pid'] for item in items if item['role'] in ('snowluma', 'qq-client')}
         try:
             for connection in psutil.net_connections(kind='tcp'):
                 if connection.status == psutil.CONN_LISTEN and connection.laddr and connection.pid:
                     ports_by_pid.setdefault(connection.pid, set()).add(connection.laddr.port)
+                    if (occupied is not None and connection.pid not in onebot_hosts
+                            and connection.laddr.ip in ('127.0.0.1', '0.0.0.0', '::')):
+                        occupied.add(connection.laddr.port)
         except (psutil.Error, OSError): pass
         for item in items:
             item['ports'] = sorted(ports_by_pid.get(item['pid'], set()))
@@ -72,7 +77,8 @@ if request.get('action') == 'worker-alive':
     except (psutil.Error, OSError, KeyError, TypeError, ValueError): pass
     print(json.dumps({'alive': alive}))
     sys.exit(0)
-items = inspect(request['layout'])
+occupied = set() if request.get('includeOccupied') else None
+items = inspect(request['layout'], occupied)
 if request.get('action') == 'stop':
     expected = request['process']
     allowed = {'snowluma', 'qq-bridge', 'qq-launcher', 'wechat-personal', 'qq-viewer', 'qce-server', 'studio-control', 'record-processing'}
@@ -88,4 +94,5 @@ if request.get('action') == 'stop':
         except psutil.TimeoutExpired: raise RuntimeError('Process did not stop in time; no unrelated process was touched.')
         print(json.dumps({'stopped': True}))
 else:
-    print(json.dumps(items))
+    # Older control processes still expect a bare list during an in-place upgrade.
+    print(json.dumps(items if occupied is None else {'items': items, 'occupied': sorted(occupied)}))

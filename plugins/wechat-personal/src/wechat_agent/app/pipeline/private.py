@@ -6,7 +6,8 @@
 """
 from __future__ import annotations
 
-from wechat_agent.infra.studio_reply import studio_task
+import time
+from wechat_agent.infra.studio_reply import get_gate, studio_task, is_paused_error
 
 from wechat_agent.config import Settings
 from wechat_agent.domain.message import truncate_text
@@ -31,6 +32,11 @@ class PrivatePipeline:
             mtype = msg.get("type", "")
             if self._s.wechat.ignore_self and msg.get("sender_id") == 2:
                 return
+            gate = get_gate()
+            if gate:
+                route = gate.personal_profile(self._s.wechat.bot_account, chat_id, routing=True) or {}
+                if route.get('transport') == 'wechaty':
+                    return
             nick = self._db.nickname(chat_id)
             if not body:
                 return
@@ -76,22 +82,43 @@ class PrivatePipeline:
                 get_status().incr("sent")
                 return
             if mode == "harness":
-                log("  [模式] 本地 harness（全权限，先发确认）")
-                self._sender.enqueue(nick, self._s.behavior.ack_message,
-                                     chat_id=chat_id)
-                get_status().incr("sent")
+                if self._s.behavior.ack_message:
+                    self._sender.enqueue(nick, self._s.behavior.ack_message, chat_id=chat_id)
+                    get_status().incr("sent")
             else:
                 log("  [模式] API 直连（快速，不先发确认）")
 
             # 3. AI 对话
+            started = time.monotonic()
             md = self._chat.channel_label(mode)
             log(f"  [plan] 将调用 {md} 处理这条消息")
             reply, mode = self._chat.private_turn(chat_id, body, mask=mask,
                                                   mode=mode)
             log(f"  [out] 私聊回复（{mode}）：{reply[:60]}...")
-            self._sender.enqueue(nick, reply, chat_id=chat_id)
-            get_status().incr("sent")
+            if not reply or reply.strip() == '[STUDIO_NO_REPLY]':
+                return
+            gate = gate if mode == 'harness' else None
+            profile = (gate.personal_profile(self._s.wechat.bot_account, chat_id, routing=True) or {}) if gate else {}
+            if profile.get('transport') == 'wechaty':
+                return
+            tempo = profile.get('behavior') or {}
+            parts = [reply]
+            if tempo.get('enough'):
+                limit = max(1, min(3, tempo.get('burstMax', 1)))
+                parts = [s.strip() for s in reply.split('\n', limit - 1) if s.strip()]
+                remaining = min(8, tempo.get('quietMs', 0) / 1000) - (time.monotonic() - started)
+                if remaining > 0:
+                    time.sleep(remaining)
+            for i, part in enumerate(parts):
+                if i:
+                    time.sleep(min(3, max(.4, tempo.get('burstGapMs', 0) / 1000)))
+                if gate:
+                    gate.check()
+                self._sender.enqueue(nick, part, chat_id=chat_id)
+                get_status().incr("sent")
         except Exception as e:
+            if is_paused_error(e):
+                return
             log(f"  [X] 私聊处理失败：{e}", "error")
         finally:
             set_trace_id("-")

@@ -79,6 +79,7 @@ export async function bridgeHarness({ config = {}, savedState, globals = {} } = 
   };
   class FakeBot {
     async connect() {}
+    async getLoginInfo() { return { user_id: config.snowluma?.expectedSelfQQ }; }
     async sendPrivateMessage(id, text) { calls.sent.push({ kind: 'private', id, text }); }
     async sendGroupMessage(id, text) { calls.sent.push({ kind: 'group', id, text }); }
     async getImage({ file }) {
@@ -86,7 +87,7 @@ export async function bridgeHarness({ config = {}, savedState, globals = {} } = 
       // Valid 1 × 1 PNG, supplied entirely in memory by the fixture gateway.
       return { base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+k3ioAAAAASUVORK5CYII=' };
     }
-    async request() { return { status: 'ok', retcode: 0, data: [{ emoji_id: 'fixture-sticker', url: 'https://public.invalid/sticker' }] }; }
+    async request(method, params) { if (method === 'send_private_msg') calls.sent.push(params); return { status: 'ok', retcode: 0, data: [{ emoji_id: 'fixture-sticker', url: 'https://public.invalid/sticker' }] }; }
   }
   let source = fs.readFileSync(path.join(root, 'src/bridge.js'), 'utf8');
   // 去掉顶层 import（VM 里靠 context 注入提供这些绑定）。
@@ -110,7 +111,7 @@ export async function bridgeHarness({ config = {}, savedState, globals = {} } = 
   source = source.replace('  bot.onPrivateMessage(async (event) => {', `
   return {
     ensureSession, ensureSlangLearnerSession, resolvePresetName, deliverPrompt, drainPromptQueue,
-    studioGate, studioSelfContext, registerPending, queued, pending,
+    studioGate, studioSelfContext, pollStudioShare, replyTimingV2, registerPending, queued, pending,
     sendToQQ, sendStickerV2, handleIncoming, startConsoleServer, cfg, state, api, promptQueues,
     getSocialV2State, appendSocialV2Message, recordSentMessagesV2, pumpMux,
     buildWakePromptV2, buildWakeSnapshotV2, sendWakePromptV2, socialV2,

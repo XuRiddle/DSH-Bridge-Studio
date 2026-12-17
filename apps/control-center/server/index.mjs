@@ -7,16 +7,17 @@ import { createLayout, Integrations, SERVICE_IDS } from './integrations.mjs';
 import { DemoIntegrations } from './demo.mjs';
 import { redact } from './config-store.mjs';
 import { InsightManager } from './chat-insights.mjs';
+import { Sharing, routeSharing } from './sharing.mjs';
 import { routeInsights } from './insights-routes.mjs';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const headers = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store',
   'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
 const sameToken = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
-async function readBody(request) {
+async function readBody(request,limit=1024*1024) {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') throw Object.assign(new Error('请求必须使用 JSON。'), { status: 415 });
   let size = 0, chunks = [];
-  for await (const chunk of request) { size += chunk.length; if (size > 1024 * 1024) throw Object.assign(new Error('请求内容过大。'), { status: 413 }); chunks.push(chunk); }
+  for await (const chunk of request) { size += chunk.length; if (size > limit) throw Object.assign(new Error('请求内容过大。'), { status: 413 }); chunks.push(chunk); }
   try { const result = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error(); return result; }
   catch { throw Object.assign(new Error('JSON 格式不正确。'), { status: 400 }); }
 }
@@ -25,6 +26,7 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
   const manager = integrations ?? (demo ? new DemoIntegrations() : new Integrations(layout));
   const insights = new InsightManager(layout, manager, { demo });
   await insights.ready;
+  insights.sharing=new Sharing(insights,manager);
   const token = crypto.randomBytes(32).toString('hex');
   const server = http.createServer(async (request, response) => {
     const boundPort = server.address().port, cookieName = `dsh_control_${boundPort}`;
@@ -36,10 +38,10 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       const url = new URL(request.url, `http://${hostHeader}`);
       if (url.pathname === '/health' && request.method === 'GET') return send(200, { app: 'dsh-bridge-control-center', version: '1.0.0', demo });
       if (url.pathname === '/favicon.ico') { response.writeHead(204, headers); response.end(); return; }
-      if (['/', '/app.js', '/exports-ui.js', '/insights-ui.js', '/insights-visuals.js', '/insights-upload.js', '/style.css'].includes(url.pathname) && request.method === 'GET') {
+      if (['/', '/app.js', '/exports-ui.js', '/insights-ui.js', '/insights-visuals.js', '/insights-upload.js', '/style.css', '/insights.css', '/persona.css', '/persona-ui.js', '/sharing-ui.js', '/sharing.css', '/learning-ui.js', '/learning.css', '/icons.svg', '/bridge.webp'].includes(url.pathname) && request.method === 'GET') {
         const file = path.join(layout.appRoot, 'public', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
         const content = await fs.readFile(file);
-        response.writeHead(200, { ...headers, 'content-type': url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : url.pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8',
+        response.writeHead(200, { ...headers, 'content-type': url.pathname.endsWith('.svg') ? 'image/svg+xml' : url.pathname.endsWith('.webp') ? 'image/webp' : url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : url.pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8',
           ...(url.pathname === '/' ? { 'set-cookie': `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/` } : {}) }); response.end(content); return;
       }
       if (!url.pathname.startsWith('/api/')) return send(404, { error: '页面不存在。' });
@@ -51,7 +53,8 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       if (request.method !== 'GET' && request.headers['x-control-request'] !== '1') return send(403, { error: '缺少控制台请求标记。' });
       const uploadMatch=/^\/api\/insights\/uploads\/([a-f0-9-]{36})\/file$/.exec(url.pathname);
       if(uploadMatch&&request.method==='POST'){await insights.ready;return send(200,await insights.uploads.receive(uploadMatch[1],url.searchParams.get('path'),request));}
-      const body = request.method === 'GET' ? null : await readBody(request);
+      const body = request.method === 'GET' ? null : await readBody(request,/^\/api\/insights\/persona\/[a-f0-9]{32}\/share$/.test(url.pathname)?6*1024*1024:undefined);
+      if (await routeSharing({request,response,send,headers,url,body,insights})) return;
       if (await routeInsights({ request, response, url, body, insights, send, headers })) return;
       let match;
       if (request.method === 'GET' && url.pathname === '/api/status') return send(200, await manager.snapshot(url.searchParams.get('refresh') === '1'));
@@ -110,7 +113,7 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
   server.keepAliveTimeout = 3000;
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   const url = `http://${host}:${server.address().port}`;
-  return { server, manager, insights, url, close: async () => { await insights.close(); await new Promise(resolve => { server.close(resolve); server.closeIdleConnections(); }); } };
+  return { server, manager, insights, url, close: async () => { await insights.sharing.close(); await insights.close(); await new Promise(resolve => { server.close(resolve); server.closeIdleConnections(); }); } };
 }
 if (import.meta.main) {
   const port = Number(process.argv.find(value => value.startsWith('--port='))?.split('=')[1] || process.env.DSH_CONTROL_PORT || 3190);

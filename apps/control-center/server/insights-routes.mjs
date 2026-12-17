@@ -1,3 +1,5 @@
+import { modelView, updateLearning } from '../../../packages/chat-insights/learning-store.mjs';
+import { exampleChoices, personaView, personaEvidence, updatePersona } from '../../../packages/chat-insights/persona.mjs';
 import { validateScope } from '../../../packages/chat-insights/metrics.mjs';
 import { htmlReport, markdownReport, toChatLab } from '../../../packages/chat-insights/report.mjs';
 
@@ -13,7 +15,38 @@ export async function routeInsights({request,response,url,body,insights,send,hea
   if(route==='jobs'&&method==='POST'){send(202,await insights.create(body.action,body));return true;}
   if(route==='uploads'&&method==='POST'){send(201,await insights.uploads.create());return true;}
   if(route==='control'&&method==='POST'){send(200,await insights.control(body.enabled));return true;}
+  if (route==='persona' && method==='GET') {
+    const datasets=insights.store.list().map(({id,meta,count,version})=>({
+      id,platform:meta.platform,self:meta.selfName,peer:meta.peerName,count,version,
+    }));
+    const jobs=[...insights.jobs.values()].reverse().filter(j=>['persona','behavior'].includes(j.action)).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+    const id=url.searchParams.get('dataset');
+    const job=jobs.find(j=>j.request?.datasetId===id);
+    send(200,{datasets,demo:insights.demo,paused:!!insights.settings.paused,job:job?insights.publicJob(job):null});
+    return true;
+  }
   let match;
+  if((match=/^persona\/([a-f0-9]{32})\/learning$/.exec(route))){
+    if(method==='GET'){send(200,modelView(insights.store,match[1],url.searchParams.get('version')));return true;}
+    if(method==='PUT'){send(200,updateLearning(insights.store,match[1],body));return true;}
+  }
+  if(method==='GET' && (match=/^persona\/([a-f0-9]{32})\/examples$/.exec(route))){
+    send(200,exampleChoices(insights.store,match[1],url.searchParams.get('offset')));return true;
+  }
+  if (method==='POST' && (match=/^persona\/([a-f0-9]{32})\/view$/.exec(route))) {
+    if (['context','q','kind','state'].some(k=>body[k]!==undefined && typeof body[k]!=='string')) throw new Error('筛选参数无效。');
+    send(200,personaView(insights.store,match[1],body));
+    return true;
+  }
+  if ((match=/^persona\/([a-f0-9]{32})(?:\/evidence\/([a-f0-9]{32}))?$/.exec(route))) {
+    const [,dataset,item]=match;
+    if (method==='GET') {
+      const query=Object.fromEntries(url.searchParams);
+      send(200,item ? {messages:personaEvidence(insights.store,dataset,item,query.offset)} : personaView(insights.store,dataset,query));
+      return true;
+    }
+    if (!item && method==='PUT') { send(200,updatePersona(insights.store,dataset,body));return true; }
+  }
   if((match=/^uploads\/([a-f0-9-]{36})\/(complete|cancel)$/.exec(route))&&method==='POST'){send(200,await insights.uploads[match[2]](match[1]));return true;}
   if((match=/^jobs\/([a-f0-9-]{36})\/(cancel|retry)$/.exec(route))&&method==='POST'){send(200,await insights[match[2]](match[1]));return true;}
   if((match=/^datasets\/([a-f0-9]{32})(?:\/(messages|chatlab))?$/.exec(route))&&method==='GET'){

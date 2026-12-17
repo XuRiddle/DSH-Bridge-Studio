@@ -4,38 +4,58 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>通讯桥接控制台 · DSH</title>
+  <title>Bridge Studio · 本机通讯控制台</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/insights.css">
+  <link rel="stylesheet" href="/persona.css">
+  <link rel="stylesheet" href="/sharing.css">
+  <link rel="stylesheet" href="/learning.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
   <aside class="sidebar" id="sidebar">
-    <a class="brand" href="#overview"><span class="brand-mark">↗</span><span>Bridge Studio<small>DSH 本机通讯控制台</small></span></a>
-    <div class="nav-label">工作台</div>
+    <a class="brand" href="#overview" data-nav="overview"><span class="brand-mark" data-icon="Waypoints"></span>Bridge Studio</a>
     <nav aria-label="主导航">
-      <button data-nav="overview" class="nav-item active"><span class="nav-icon">◫</span>总览</button>
-      <div class="nav-label section-label">服务与配置</div>
-      <button data-nav="qq-main" class="nav-item"><span class="nav-icon blue">Q</span>QQ 大号代聊</button>
-      <button data-nav="qq-small" class="nav-item"><span class="nav-icon purple">Q</span>QQ 小号助手</button>
-      <button data-nav="snowluma" class="nav-item"><span class="nav-icon violet">S</span>SnowLuma</button>
-      <button data-nav="wechat" class="nav-item"><span class="nav-icon green">微</span>微信个人号</button>
-      <button data-nav="weixin" class="nav-item"><span class="nav-icon teal">↗</span>微信机器人</button>
-      <div class="nav-label section-label">管理</div>
-      <button data-nav="logs" class="nav-item"><span class="nav-icon">≡</span>运行日志</button>
-      <button data-nav="tools" class="nav-item"><span class="nav-icon">⌘</span>导出与个人 Prompt</button>
-      <button data-nav="insights" class="nav-item"><span class="nav-icon teal">◴</span>双方互动分析</button>
+      <div class="nav-label">工作台</div>
+      <button data-nav="overview" class="nav-item active" aria-current="page"><span data-icon="LayoutDashboard"></span>服务总览</button>
+      <button data-nav="logs" class="nav-item"><span data-icon="ScrollText"></span>运行日志</button>
+      <div class="nav-label">通道配置</div>
+      <button data-nav="qq-main" class="nav-item"><span data-icon="MessagesSquare"></span>QQ 大号代聊</button>
+      <button data-nav="qq-small" class="nav-item"><span data-icon="MessageCircleMore"></span>QQ 小号助手</button>
+      <button data-nav="snowluma" class="nav-item"><span data-icon="Snowflake"></span>SnowLuma</button>
+      <button data-nav="wechat" class="nav-item"><span data-icon="MessageSquareText"></span>微信个人号</button>
+      <button data-nav="weixin" class="nav-item"><span data-icon="Bot"></span>微信机器人</button>
+      <div class="nav-label">聊天数据</div>
+      <button data-nav="tools" class="nav-item"><span data-icon="FolderOutput"></span>聊天导出</button>
+      <button data-nav="insights" class="nav-item"><span data-icon="ChartNoAxesCombined"></span>双方互动分析</button>
+      <button data-nav="persona" class="nav-item"><span data-icon="ShieldCheck"></span>个人记忆</button>
     </nav>
-    <div class="sidebar-bottom"><span class="local-dot"></span><div>仅在本机运行<small>127.0.0.1 · 配置保存在本机</small></div><span class="lock-icon">⌑</span></div>
+    <div class="sidebar-bottom"><span data-icon="Monitor"></span><div><strong id="connection">正在连接</strong><small id="host"></small></div></div>
   </aside>
+  <button class="scrim" aria-label="收起导航" tabindex="-1" hidden></button>
   <div class="workspace">
-    <header class="topbar"><button class="mobile-menu icon-button" id="menu-toggle" aria-label="展开导航">☰</button><div class="breadcrumb">工作台 <span>/</span> <b id="breadcrumb-current">总览</b></div><div class="topbar-right"><span class="local-label"><i></i>本机控制</span><button class="icon-button" id="refresh" aria-label="刷新服务状态" title="刷新状态">↻</button></div></header>
-    <section class="handoff-bar" id="handoff-bar" aria-label="DSH 自动回复接管">
-      <div class="handoff-copy"><strong id="handoff-title">正在读取接管状态…</strong><p id="handoff-detail"></p><small id="handoff-coverage"></small></div>
-      <button id="reply-toggle" class="reply-toggle" role="switch" aria-checked="false" aria-label="允许 DSH 自动回复" data-action="reply-toggle" disabled><span class="switch-track"><i></i></span><span id="reply-toggle-label">自动回复已关</span></button>
-    </section>
-    <main id="main" tabindex="-1"><div class="page-heading"><div><h1>通讯桥接控制台</h1></div></div><div class="loading-panel"><span class="spinner"></span>连接本机管理服务</div></main>
-    <footer><span>Bridge Studio <span class="footer-separator">/</span> DSH · QQ · 微信</span><span id="last-updated">等待状态更新</span></footer>
+    <header class="topbar">
+      <button class="icon-button" id="menu-toggle" aria-label="切换导航" aria-controls="sidebar" aria-expanded="true" data-icon="PanelLeft"></button>
+      <div class="breadcrumb"><span id="breadcrumb-group">工作台</span><span data-icon="ChevronRight"></span><b id="breadcrumb-current">服务总览</b></div>
+      <span id="demo" hidden>离线演示</span>
+      <div class="update"><time id="last-updated">等待更新</time><button class="icon-button" id="refresh" aria-label="刷新服务状态" title="刷新服务状态" data-icon="RefreshCw"></button></div>
+      <section class="handoff-bar" id="handoff-bar" aria-label="DSH 自动回复接管">
+        <button class="handoff-info" aria-label="查看接管说明" data-action="handoff-info"><span data-icon="ShieldCheck"></span><span id="handoff-title">读取接管状态</span></button>
+        <button id="reply-toggle" class="reply-toggle" role="switch" aria-checked="false" aria-label="允许 DSH 自动回复" data-action="reply-toggle" disabled><span>自动回复</span><span class="switch-track"></span></button>
+      </section>
+    </header>
+    <div id="connection-error" role="alert" hidden></div>
+    <div id="handoff-warning" role="status" hidden></div>
+    <main id="main" tabindex="-1"><div class="loading-panel"><span class="spinner"></span>连接本机管理服务</div></main>
   </div>
+  <dialog id="prompt" aria-labelledby="prompt-title" aria-describedby="prompt-body">
+    <form method="dialog">
+      <h2 id="prompt-title"></h2>
+      <p id="prompt-body"></p>
+      <div class="button-row"><button class="button" value="cancel" autofocus>取消</button><button class="button primary" value="ok">确定</button></div>
+    </form>
+  </dialog>
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
 </body>
 </html>

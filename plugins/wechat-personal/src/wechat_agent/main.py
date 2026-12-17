@@ -299,6 +299,7 @@ def main(argv=None) -> int:
                   default_listen=True, default_mode=default_mode)
     sm.sync_all_memory_scopes()
     svc["chat"].set_session_manager(sm)
+    sender.configure_sharing(settings.wechat.bot_account, db_adapter, listener, sm, svc["chat"])
 
     # ---- Hot Reload ----
     _current_settings = [settings]

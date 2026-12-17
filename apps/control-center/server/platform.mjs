@@ -24,7 +24,10 @@ export class WindowsPlatform {
   async inspect(force = false) {
     if (!force && this.cached && Date.now() - this.cachedAt < 1800) return this.cached;
     if (this.pending) return this.pending;
-    this.pending = this.helper({ action: 'inspect' }).then(items => { this.cached = items; this.cachedAt = Date.now(); return items; }).finally(() => this.pending = null);
+    this.pending = this.helper({ action: 'inspect', includeOccupied: true }).then(({ items, occupied }) => {
+      this.occupied = new Set(occupied);
+      this.cached = items; this.cachedAt = Date.now(); return items;
+    }).finally(() => this.pending = null);
     return this.pending;
   }
   async stop(process) { const result = await this.helper({ action: 'stop', process }); this.cachedAt = 0; return result; }

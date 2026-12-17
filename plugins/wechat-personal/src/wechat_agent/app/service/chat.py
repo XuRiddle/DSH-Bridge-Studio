@@ -14,6 +14,7 @@ from wechat_agent.app import prompts as prompt_builders
 from wechat_agent.config import Settings
 from wechat_agent.domain.message import is_group
 from wechat_agent.logging_setup import log
+from wechat_agent.infra.studio_reply import get_gate
 
 
 class ChatService:
@@ -162,8 +163,18 @@ class ChatService:
             mode, text = self.resolve_private_mode(chat_id, text)
         self._store.append_history(chat_id, "user", text, mask)
 
+        persona = self._persona_for(chat_id, mask)
+        # Never pass the Studio profile to API-direct calls or group prompts.
+        gate = get_gate() if mode == "harness" and not is_group(chat_id) else None
+        if gate is not None:
+            try:
+                profile = gate.personal_context(self._s.wechat.bot_account, chat_id, text)
+                if profile:
+                    persona = persona + "\n\n" + profile
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                log("个人记忆暂不可读，本轮跳过。", "warning")
         prompt = prompt_builders.build_private_task(
-            persona=self._persona_for(chat_id, mask),
+            persona=persona,
             rules=self._rules_for(chat_id),
             memory=self._store.load_memory(chat_id, mask),
             history=self._store.load_history(chat_id, mask),

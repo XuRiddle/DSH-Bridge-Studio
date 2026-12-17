@@ -76,6 +76,19 @@ export class Integrations {
   }
   async config(id) { return { ...(await this.store.get(await this.file(id))), id }; }
   async qqConfig(id) { return (await readDocument(await this.file(id))).value; }
+  async oneBotIssue(id) {
+    // Match the launcher's first HTTP/WS entries. The bridge's cached URLs
+    // are only rewritten after a successful preflight and may be stale.
+    let networks;
+    try { networks = (await readDocument(await this.file('snowluma-account-' + id.slice(3)))).value.networks; }
+    catch { return '无法读取该账号的 OneBot 配置，请检查账号绑定和配置文件。'; }
+    for (const [key, label] of [['httpServers', 'HTTP'], ['wsServers', 'WebSocket']]) {
+      const port = networks?.[key]?.[0]?.port;
+      if (!Number.isInteger(port) || port < 1 || port > 65535) return `缺少有效的 OneBot ${label} 端口配置。`;
+      if (this.platform.occupied?.has(port)) return `OneBot ${label} 端口 ${port} 已被其他程序占用`;
+    }
+    return '';
+  }
   async qqCall(id, endpoint, method = 'GET', payload) {
     if (!['qq-main', 'qq-small'].includes(id)) throw new Error('未知 QQ 实例。');
     const cfg = await this.qqConfig(id);
@@ -227,7 +240,10 @@ export class Integrations {
     let token;
     try { token = (await fs.readFile(path.join(this.layout.personalRoot, '.webui-token'), 'utf8')).trim(); } catch {}
     if (!token) throw new Error('请先启动微信个人号桥接，再管理在线会话。');
-    const response = await this.fetcher(`http://127.0.0.1:${port}${endpoint}`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}), signal: AbortSignal.timeout(5000) });
+    const response = await this.fetcher(`http://127.0.0.1:${port}${endpoint}`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}), signal: AbortSignal.timeout(5000) }).catch(error => {
+      if (error.cause?.code === 'ECONNREFUSED') throw new Error(`微信个人号管理端口 ${port} 未连接，请确认已启动个人号桥接。`);
+      throw error;
+    });
     if (!response.ok) throw new Error(`微信个人号管理接口返回 HTTP ${response.status}。`);
     return redact(await response.json());
   }
@@ -290,6 +306,7 @@ export class Integrations {
   async _snapshot(force = false) {
     if (!force && this.healthCache && Date.now() - this.healthAt < 2500) return { ...this.healthCache, jobs: [...this.jobs.values()].slice(-8), events: this.events.slice(-40) };
     const processes = await this.platform.inspect(force);
+    if (force) this.dshChecked = 0;
     let dsh = null, dshError = '';
     try { dsh = await this.findDsh(processes); } catch { dshError = 'DSH 本机管理接口暂不可用。'; }
     const snowUrl = await this.snowBase(processes), ready = await this.wechatReadiness();
@@ -299,7 +316,11 @@ export class Integrations {
       const pids = await this.processFor(id, processes);
       let state = pids.length ? 'running' : 'stopped', detail = pids.length ? '程序已启动' : '程序未启动', url = null;
       if (id === 'dsh') { state = dsh ? 'running' : pids.length ? 'starting' : 'stopped'; detail = dsh ? '本机管理接口可用' : dshError || '启动 DSH 后复用现有账号与会话'; url = dsh?.url ?? null; }
-      if (id === 'snowluma') { url = snowUrl; detail = snowUrl ? '管理页面可访问；QQ 登录状态需在原生页面确认' : pids.length ? '进程已启动，正在等待管理端口' : '启动后连接 QQ 客户端'; }
+      if (id === 'snowluma') {
+        url = snowUrl;
+        if (pids.length && !url) state = 'starting';
+        detail = snowUrl ? '管理页面可访问，QQ 登录状态需另行确认' : pids.length ? '进程已启动，正在等待管理端口' : '启动后连接 QQ 客户端';
+      }
       if (id.startsWith('qq-')) {
         try {
           const live = await this.qqCall(id, '/api/status');
@@ -308,9 +329,13 @@ export class Integrations {
           state = live.dshReady ? 'running' : 'starting'; detail = live.roleMode === 'silent' || live.socialV2Paused ? '桥接在线，当前暂停发言' : live.dshReady ? '桥接已连接 DSH' : '桥接启动中，等待 DSH';
           url = `http://127.0.0.1:${cfg.consolePort}`;
         } catch { if (pids.length) { state = 'starting'; detail = '桥接进程已启动，控制接口尚未就绪'; } }
+        if (state === 'stopped') {
+          const issue = await this.oneBotIssue(id);
+          if (issue) { state = 'needs-config'; detail = issue; }
+        }
       }
       if (id === 'wechat-personal') { detail = pids.length ? '代聊进程已启动；登录和收发状态请查看程序日志' : ready.detail; if (!pids.length && !ready.ready) state = 'needs-config'; if (pids.some(item => item.created * 1000 < (ready.installedAt || 0) - 1000)) { state = 'starting'; detail = '运行进程早于权限更新，请先停止后重新启动。'; } url = pids.length ? 'http://127.0.0.1:8640' : null; }
-      return { id, name: names[id], description: descriptions[id], state, detail, url, pids: pids.map(item => item.pid), operation: this.operations.get(id) ?? null, canStop: id !== 'dsh', canStart: id !== 'wechat-personal' || ready.ready };
+      return { id, name: names[id], description: descriptions[id], state, detail, url, pids: pids.map(item => item.pid), operation: this.operations.get(id) ?? null, canStop: id !== 'dsh', canStart: state !== 'needs-config' && (id !== 'wechat-personal' || ready.ready) };
     }));
     this.healthCache = { services, tools: await this.chatTools.snapshot(processes), snowAuthenticated: Boolean(this.snowToken && this.snowTokenBase === snowUrl), snowUrl, dshUrl: dsh?.url ?? null,
       weixinNeedsReload: await this.weixinNeedsReload(processes), replyControl: await this.replyControl.snapshot(), wechatReady: ready, generatedAt: new Date().toISOString(), localOnly: true, demo: false };
@@ -337,7 +362,11 @@ export class Integrations {
       }
       if (existing.length || id.startsWith('qq-') && await this.qqCall(id, '/api/status').then(() => true).catch(() => false)) return { reused: true, detail: '复用已运行的实例' };
       if (id === 'wechat-personal') { const check = await this.wechatReadiness(); if (!check.ready) throw new Error(check.detail); }
-      if (id.startsWith('qq-') && !await this.findDsh(processes)) throw new Error('请先启动 DSH。');
+      if (id.startsWith('qq-')) {
+        const issue = await this.oneBotIssue(id);
+        if (issue) throw new Error(issue);
+        if (!await this.findDsh(processes)) throw new Error('请先启动 DSH。');
+      }
       const l = this.layout, log = path.join(l.appRoot, `data/logs/${id}.log`);
       let spec;
       if (id === 'dsh') spec = { exe: l.dshExe, cwd: l.dshRoot, gui: true };

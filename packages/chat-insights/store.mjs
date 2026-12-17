@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { installLearning } from './learning-store.mjs';
+import { installPersona } from './persona.mjs';
 import { hash, json } from './importers.mjs';
 import { statistics, semanticCounts, validateScope, coverage } from './metrics.mjs';
 import { validateEvent, PROMPT_VERSION } from './contract.mjs';
@@ -16,7 +18,7 @@ export class InsightStore {
     CREATE TABLE IF NOT EXISTS batches(cache_key TEXT PRIMARY KEY,payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS events(analysis TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(analysis,id));
     CREATE TABLE IF NOT EXISTS corrections(dataset TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(dataset,id));
-    CREATE TABLE IF NOT EXISTS findings(analysis TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(analysis,id));`);this.hasFindings=true;}
+    CREATE TABLE IF NOT EXISTS findings(analysis TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(analysis,id));`);installPersona(this.db);installLearning(this.db);this.hasFindings=true;}
   close(){this.db.close();}
   transaction(fn){this.db.exec('BEGIN IMMEDIATE');try{const result=fn();this.db.exec('COMMIT');return result;}catch(error){this.db.exec('ROLLBACK');throw error;}}
   importData(data,options={}){

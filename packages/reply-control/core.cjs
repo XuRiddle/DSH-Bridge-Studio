@@ -102,7 +102,10 @@ class ReplyGate {
     const state = this.state(), row = { ...event, id, epoch: state.epoch, paused: !this.valid(), time: event.time || Date.now() };
     fs.appendFileSync(log, JSON.stringify(row) + '\n', { mode: 0o600 }); ids.add(id);
     const metaFile = path.join(directory, 'meta.json'), meta = json(metaFile, { key, reviewed: 0, pending: false });
-    atomic(metaFile, { ...meta, key, count: ids.size, pending: meta.pending || !this.valid(), updatedAt: Date.now() });
+    const updatedAt = Date.now();
+    const peer = event.direction === 'peer' ? { lastPeerAt: updatedAt, lastPeerEpoch: state.epoch,
+      lastPeerHash: this.valid() && Math.abs(updatedAt - row.time) < 60000 ? crypto.createHash('sha256').update(String(row.text || '').trim()).digest('hex') : '' } : { lastPeerHash: '' };
+    atomic(metaFile, { ...meta, ...peer, key, count: ids.size, pending: meta.pending || !this.valid(), updatedAt });
     return true;
   }
   records(key) {

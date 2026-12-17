@@ -16,6 +16,8 @@ from __future__ import annotations
 from wechat_agent.infra.studio_reply import get_gate, is_paused_error
 
 import queue
+import tempfile
+from pathlib import Path
 import threading
 import time
 
@@ -29,6 +31,7 @@ class SenderQueue:
                  interactive: bool = False, max_chars: int = 1500):
         self._gate = get_gate()
         self._task_lease = None
+        self._sharing = None
         self._q: queue.Queue = queue.Queue()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -43,6 +46,8 @@ class SenderQueue:
     def enqueue(self, target: str, text: str, *,
                 chat_id: str = "", drop_ok: bool = False) -> None:
         if self._gate and (not self._gate.valid() or str(text).strip() == "[STUDIO_NO_REPLY]"): return
+        if not str(text or '').strip():
+            return
         text = truncate_text(text, self._max_chars)
         if self._q.qsize() >= self._max_size:
             if drop_ok:
@@ -88,11 +93,66 @@ class SenderQueue:
             try:
                 task = self._q.get(timeout=0.5)
             except queue.Empty:
+                if self._sharing and self._gate and self._gate.valid() and time.monotonic() >= getattr(self, '_poll_at', 0):
+                    self._poll_at = time.monotonic() + 2.5
+                    try:
+                        self._gate.dispatch_share(self._sharing[0], self._deliver_share)
+                    except Exception:
+                        log("个人分享队列不可用，请检查本地记忆库。", "warning")
                 continue
             if task is None:
                 break
             self._send_with_retry(*task)
         pythoncom.CoUninitialize()
+
+    def configure_sharing(self, account, db, listener, sessions, chat):
+        self._sharing = (account, db, listener, sessions, chat)
+
+    def _deliver_share(self, peer, body, media, mark, *, reaction=False):
+        """Run on the existing sender thread, under the Studio send barrier."""
+        account, db, listener, sessions, chat = self._sharing
+        target = db.nickname(peer)
+        # Exact-match reactions may be queued while DSH is composing a text
+        # reply. They still run on this single sender thread, never in parallel.
+        if reaction and (body or not media):
+            raise ValueError('invalid reaction')
+        def allowed():
+            st = sessions.get(peer)
+            if (not db.self_username or not (account == db.self_username or account.startswith(db.self_username + '_'))
+                    or not st or not st.listen or peer not in listener.attached or (not reaction and peer in self._gate.active_keys)
+                    or peer.endswith('@chatroom') or chat.resolve_private_mode(peer, '')[0] != 'harness'):
+                raise ValueError('inactive private session')
+        allowed()
+        # The UI shows nicknames. A duplicate search hit cannot prove the recipient.
+        matches = db.raw.search_contact(target)
+        if not target or len(matches) != 1 or matches[0].get('username') != peer:
+            raise ValueError('ambiguous recipient')
+        gui = self._ensure_gui()
+        uia = gui._get_uia()
+        if not uia or (uia.current_chat() != target and not uia.open_chat(target)):
+            raise ValueError('chat unavailable')
+
+        def before_send():
+            allowed()
+            if uia.current_chat() != target:
+                raise ValueError('target changed')
+            entry = uia._chat_input()
+            if entry is None or uia._read_edit_value(entry) != '':
+                raise ValueError('cannot verify an empty message input')
+            mark()
+
+        if media:
+            suffix = {'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif'}[media['mime']]
+            with tempfile.TemporaryDirectory(prefix='studio-share-') as tmp:
+                file = Path(tmp) / ('picture' + suffix)
+                file.write_bytes(media['content'])
+                before_send()
+                if not gui.send_image(str(file), who=target, verify=True):
+                    raise RuntimeError('image submission not confirmed')
+        if body:
+            before_send()
+            if not uia.send_text(body):
+                raise RuntimeError('text submission not confirmed')
 
     def _ensure_gui(self):
         """复用 GUI 实例：存在且窗口仍存活就直接用，否则重建（含 UIA 激活）。"""
@@ -125,6 +185,11 @@ class SenderQueue:
                 try:
                     ok = self._send_via_uia(text, target)
                     if ok:
+                        if self._gate and self._sharing:
+                            try:
+                                self._gate.note_generated(self._sharing[0], chat_id, text)
+                            except Exception:
+                                log("个人行为学习的代发标记未能记录。", "warning")
                         log(f"  ├ [发送] → {target} 成功（{time.time() - t0:.1f}s）")
                         return
                 except Exception as e:

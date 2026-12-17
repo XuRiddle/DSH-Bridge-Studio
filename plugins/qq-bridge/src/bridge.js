@@ -2296,6 +2296,7 @@ async function main() {
     });
     const data = await sendResult;
     // 更新本地使用统计
+    noteStudioSend(key, '');
     const updated = markStickerUsed(stickerEntries, entry.id, 'sticker');
     stickerEntries = updated.entries;
     saveStickerStoreSafe();
@@ -2655,10 +2656,36 @@ async function main() {
       .map(publicSlangEntry);
   }
 
+  function studioBehavior(key) {
+    if (!studioGate || currentMode === 'closed-agent' || !/^private:\d+$/.test(key)) return null;
+    try {
+      const reader = createRequire(import.meta.url)(path.join(cfg.studioRoot, 'packages/chat-insights/personal-context.cjs'));
+      return reader.qqProfile(cfg.studioRoot, cfg.snowluma.expectedSelfQQ, key)?.behavior || null;
+    } catch { log('无法读取个性化节奏，保留当前桥接设置。'); return null; }
+  }
+  function noteStudioSend(key, body) {
+    if (!studioGate || !/^private:\d+$/.test(key)) return;
+    try {
+      const reader = createRequire(import.meta.url)(path.join(cfg.studioRoot, 'packages/chat-insights/personal-context.cjs'));
+      reader.noteGenerated(cfg.studioRoot, 'qq', cfg.snowluma.expectedSelfQQ, key.slice(8), body);
+    } catch { log('个人行为学习的代发标记未能记录。'); }
+  }
+
   function withSlangContext(promptText, key) {
     const now = new Date();
     const timeLine = `【当前时间】${now.toLocaleString('zh-CN', { hour12: false })}（${Intl.DateTimeFormat().resolvedOptions().timeZone}）`;
     const parts = [timeLine];
+    if (studioGate && currentMode !== 'closed-agent' && /^private:\d+$/.test(key)) {
+      try {
+        const reader = createRequire(import.meta.url)(path.join(cfg.studioRoot, 'packages/chat-insights/personal-context.cjs'));
+        const recent = currentMode === 'reserved2' ? getSocialV2State(key).recentMessages || [] : [];
+        const query = recent.filter(row => !row.isSelf).slice(-3).map(row => row.plain || row.text).join(' ');
+        const personal = reader.qqPersonalContext(cfg.studioRoot, cfg.snowluma.expectedSelfQQ, key, query || promptText.slice(-600));
+        if (personal) parts.push(personal);
+      } catch {
+        log('个人记忆暂不可读，本轮跳过，不使用其他会话的资料。');
+      }
+    }
     if (cfg.slang?.enabled !== false) {
       const block = buildSlangContext(slangEntries, cfg.slang?.injectMax ?? 8);
       if (block) parts.push(block);
@@ -5132,7 +5159,7 @@ async function main() {
               proactive: cfg.socialV2?.proactive ?? {}
             },
             enabledTools,
-            replyTiming: replyTimingV2(st),
+            replyTiming: replyTimingV2(st, key),
             unreadCount: st.unread.length,
             recentCount: st.recentMessages.length,
             currentWakeConfig: st.wakeConfig,
@@ -7646,6 +7673,7 @@ async function main() {
           assertSendAllowed();
           if (kind === 'private') await withTimeout(bot.sendPrivateMessage(Number(id), text(escapeCqText(part))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
           else await withTimeout(bot.sendGroupMessage(Number(id), text(escapeCqText(part))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
+          noteStudioSend(key, part);
         })
         .catch((error) => {
           lastSendFailed.set(key, true);
@@ -7838,6 +7866,7 @@ async function main() {
           assertSendAllowed();
           if (kind === 'private') await withTimeout(bot.sendPrivateMessage(Number(id), text(escapeCqText(msg))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
           else await withTimeout(bot.sendGroupMessage(Number(id), text(escapeCqText(msg))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
+          noteStudioSend(key, msg);
           sent.push(msg);
         })
         .catch((error) => {
@@ -8279,6 +8308,8 @@ async function main() {
   }
 
   function sendMessagesV2(key, messages, delays, replyToMessageId, atUserId = null) {
+    const tempo = studioBehavior(key);
+    if (tempo?.burstGapMs) delays = delays.map(ms => clampGapV2(Math.round((ms + tempo.burstGapMs) / 2), cfg.socialV2?.send ?? {}));
     const assertSendAllowed = captureSendGuard(key);
     const [kind, id] = key.split(':');
     const sent = [];
@@ -8291,6 +8322,7 @@ async function main() {
         .then(async () => {
           assertSendAllowed();
           await onebotSend(kind, id, msg, useReply, useAt);
+          noteStudioSend(key, msg);
           sent.push(msg);
         })
         .catch((error) => {
@@ -10327,11 +10359,11 @@ async function main() {
     return packet;
   }
 
-  function replyTimingV2(st) {
+  function replyTimingV2(st, key) {
     const minimum = Number(cfg.socialV2?.wait?.minQuietAfterNewMs);
     const minQuietMs = Number.isFinite(minimum) ? Math.max(0, minimum) : 10000;
     const maxQuietMs = Math.max(minQuietMs, Math.min(120000, Number(cfg.socialV2?.wait?.maxMs) || 600000));
-    const quietMs = Math.min(maxQuietMs, Math.max(minQuietMs, Math.round(suggestQuietMsV2(st)) || 0));
+    const quietMs = Math.min(maxQuietMs, Math.max(minQuietMs, Math.round(suggestQuietMsV2(st)) || 0) + (studioBehavior(key)?.quietMs || 0));
     const value = Number(st.lastIncomingAt);
     const elapsedMs = Number.isFinite(value) && value > 0 ? Math.max(0, Date.now() - value) : 0;
     return { purpose: 'reply', quietMs, remainingQuietMs: Math.max(0, quietMs - elapsedMs) };
@@ -10361,7 +10393,7 @@ async function main() {
       : '';
     const preSleepMs = Math.max(0, Number(cfg.socialV2?.wake?.preSleepWaitMs) || 300000);
     const proactiveLine = '【积极性】不要习惯性潜水：群里有你能接的话题就主动参与，偶尔插一句别人的话题也很正常；只有确实没话可说、对方已明确结束、或长时间没人说话时才潜水。\n\n';
-    const replyTiming = replyTimingV2(st);
+    const replyTiming = replyTimingV2(st, key);
     const replyLine = `【首回复节奏】先处理已有消息，完整的问题及时回答。需要确认对方是否继续补充时，用 qq_wait_for_messages(purpose="reply", quietMs=${replyTiming.quietMs})；从最后来信计时，合批和读提示词的耗时也算，目前还差约 ${Math.ceil(replyTiming.remainingQuietMs / 1000)} 秒静默。已安静够久可直接回，工具也会立即返回并补上思考期间的新消息。只有明确没说完、你确实要等下文时，才用普通 messages 长等待。\n\n`;
     const preSleepLine = `【沉睡前强制等待】这是决定潜水收尾时的步骤，不是首回复的前置条件。除非对方明确说“不聊了/晚安/下了/拜拜”等结束语，否则每次设置潜水/下一次唤醒前，必须先调用 qq_wait_for_messages(timeoutMs=${preSleepMs}) 完成一次沉睡前观察；回复前 purpose="reply" 的短静默不能代替这次完整观察。若 ${Math.round(preSleepMs / 60000)} 分钟内没人说话，返回 preSleepWaitSatisfied=true，可以设置下一次唤醒并沉睡；若期间有人发新消息，先查看返回的 newMessages——判断不需要你参与就可以直接沉睡，若你选择参与回复，则下次想睡时需要重新等待观察窗口。如果返回里带 preSleepWaitRemainingMs，就按剩余时间继续等待。\n\n`;
     const lastMsg = [...(Array.isArray(st.recentMessages) ? st.recentMessages : [])].reverse().find((m) => m && !m.isSelf);
@@ -12026,8 +12058,45 @@ async function main() {
     reconnect: true
   });
 
+  let sharingBusy = false;
+  async function pollStudioShare() {
+    if (!studioGate?.valid() || sharingBusy || currentMode === 'closed-agent' || socialV2.paused) return;
+    sharingBusy = true;
+    try {
+      const { dispatchShare } = createRequire(import.meta.url)(path.join(cfg.studioRoot, 'packages/chat-insights/qq-sharing.cjs'));
+      return await studioGate.run(() => dispatchShare({
+        gate: studioGate, account: String(cfg.snowluma.expectedSelfQQ),
+        deliver: async ({key, body, image, mark, origin}) => {
+          const allowed = captureSendGuard(key);
+          const segments = [];
+          if (body) {
+            assertOutboundAuditOk(key, body);
+            segments.push({ type:'text', data:{ text:escapeCqText(body) } });
+          }
+          if (image) segments.push({ type:'image', data:{ file:'base64://'+image.toString('base64') } });
+          const task = sendChain.then(() => studioGate.send(async signal => {
+            await bot.connect();
+            const login = await bot.getLoginInfo();
+            allowed();
+            if (String(login?.user_id) !== String(cfg.snowluma.expectedSelfQQ) ||
+                currentMode === 'closed-agent' || socialV2.paused || shouldBlockSilentReply(key) ||
+                (origin === 'scheduled' && isConversationBusyV2(key, getSocialV2State(key)))) throw Error('share unavailable');
+            mark();
+            await studioRequest('send_private_msg', {user_id:Number(key.slice(8)),message:segments},
+              {signal:AbortSignal.any([signal, AbortSignal.timeout(15000)])});
+          }));
+          sendChain = task.catch(() => {});
+          await task;
+          if (body) noteStudioSend(key, body);
+          if (image) noteStudioSend(key, '');
+          if (currentMode === 'reserved2') recordSentMessagesV2(key, [body, image && '[图片]'].filter(Boolean));
+        }
+      }));
+    } finally { sharingBusy = false; }
+  }
+  const studioRequest = studioGate ? bot.request.bind(bot) : null;
   if (studioGate) {
-    const originalRequest = bot.request.bind(bot);
+    const originalRequest = studioRequest;
     bot.request = async (action, params, options = {}) => {
       if (!/^(?:send_|upload_(?:private|group)_file|group_poke|friend_poke|set_input_status)/.test(action)) return originalRequest(action, params, options);
       return studioGate.send(async signal => { await bot.connect(); studioGate.assert(); return originalRequest(action, params, { ...options, signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal }); }, options.signal);
@@ -12066,6 +12135,13 @@ async function main() {
         }
       },
     });
+  }
+  if (studioGate) {
+    const shareTimer = setInterval(() => {
+      if (studioGate.closed) return clearInterval(shareTimer);
+      void pollStudioShare().catch(() => log('个人分享队列读取失败，请检查本机记忆库。'));
+    }, 2500);
+    shareTimer.unref?.();
   }
   function studioSelfContext(kind, event) {
     if (!studioGate || String(event.self_id) !== String(cfg.snowluma.expectedSelfQQ)) return;

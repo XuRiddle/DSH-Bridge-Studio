@@ -84,7 +84,11 @@ function normalize(row, format, header, file, index, options) {
   const semantic = { actorId, ts, type, text, origin, system, recalled };
   // A file without stable platform IDs remains distinct by source + row. Do not collapse repeated genuine messages by text alone.
   const id = rawId || 'source:' + hash([header.contentHash, index]);
-  return { id, actor, actorId, ts, type, text, origin, system, recalled, source, fingerprint: hash(semantic),
+  const personaEligible = format !== 'wechat' || (row.sender_status === 'resolved' && typeof row.is_self === 'boolean' &&
+    row.is_self === (actor === 'self') && Number.isInteger(row.type_code) && (row.type_code & 0xffff) === 1);
+  const authorKind = row.is_ai === true || row.is_bot === true || ['bot','ai','dsh','assistant'].includes(row.authorKind)
+    ? 'ai' : row.authorKind === 'human' ? 'human' : 'unknown';
+  return { id, actor, actorId, ts, type, text, origin, authorKind, system, recalled, source, personaEligible, fingerprint: hash(semantic),
     replyTo: scalarId(row.replyToMessageId ?? row.replyTo ?? row.content?.reply?.messageId),
     duration: Number(row.media?.duration ?? row.duration ?? 0) || null, hasStableId: Boolean(rawId) };
 }
@@ -133,6 +137,7 @@ export async function loadExport(input, roots, options = {}, progress = () => {}
   if (['group', '群聊'].includes(String(info.type ?? doc.chat_type))) throw new Error('本模块用于双人私聊；群聊不能直接当成双方互动。');
   const header = { format, platform: format === 'chatlab' ? info.platform || 'other' : format, name: info.name || doc.chat_name || path.basename(path.dirname(file)),
     selfId: scalarId(info.selfUid ?? info.ownerId), peerId: scalarId(info.peerUid ?? info.peerUin), account: scalarId(info.selfUin ?? info.ownerId), contentHash: sourceHash };
+  if (format === 'qq' && info.peerUin && (!options.peerId || options.peerId === header.peerId)) header.peerUin = scalarId(info.peerUin);
   if(doc.textImport)header.importWarning=doc.textImport.warning;
   if (format === 'wechat') {
     const senders = new Set((doc.messages || []).filter(m => m.is_self === true && (!m.sender_status || m.sender_status === 'resolved')).map(m => scalarId(m.sender_username)).filter(Boolean));
