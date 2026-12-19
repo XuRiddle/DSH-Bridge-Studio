@@ -29,7 +29,7 @@ from wechat_agent.app.service.scheduler import JobScheduler
 from wechat_agent.app.service.summary import SummaryService
 from wechat_agent.infra import websearch
 from wechat_agent.infra.llm.api import ApiGateway, load_api_key
-from wechat_agent.infra.llm.dsh import HeadlessGateway
+from wechat_agent.infra.llm.dsh import HeadlessGateway, headless_command
 from wechat_agent.infra.llm.gateway import LLMRouter
 from wechat_agent.infra.skills import SkillLoader
 from wechat_agent.infra.store.files import FileChatStore
@@ -90,9 +90,8 @@ def _check_channels(settings: cfg.Settings) -> bool:
     """启动前检查两个 LLM 通道是否至少一个可用，并记录供应商/模型。"""
     from wechat_agent.infra.webui import get_status
     key = load_api_key(settings.llm.api_key_file, settings.llm.api_key_field)
-    node_ok = os.path.isfile(settings.llm.dsh_node)
-    bin_ok = os.path.isfile(settings.llm.dsh_bin)
-    harness_ok = node_ok and bin_ok
+    launch = headless_command(settings.llm.dsh_node, settings.llm.dsh_bin)
+    harness_ok = launch is not None
     api_ok = bool(key)
 
     api_label = "opencode.ai" if "opencode.ai" in settings.llm.api_url else \
@@ -102,12 +101,12 @@ def _check_channels(settings: cfg.Settings) -> bool:
         f"  目标={api_label}  模型={settings.llm.api_model}  "
         f"key字段={settings.llm.api_key_field}")
     log(f"  ├ [通道] harness：{'[OK]' if harness_ok else '[X] 路径不可用'}  "
-        f"node/是否可执行；模型由 DeepSeek Harness 默认模型决定（见 Harness 设置）")
+        f"模型由 DeepSeek Harness 默认模型决定（见 Harness 设置）")
     get_status().set("channels", {
         "api": {"ok": api_ok, "provider": api_label,
                 "model": settings.llm.api_model, "key_field": settings.llm.api_key_field},
         "harness": {"ok": harness_ok, "provider": "DeepSeek Harness (headless)",
-                    "model": "见 Harness 设置", "node": settings.llm.dsh_node},
+                    "model": "见 Harness 设置", "node": launch[0][0] if launch else settings.llm.dsh_node},
     })
     if not api_ok and not harness_ok:
         log("  ✗ 两个 LLM 通道都不可用，无法继续。", "error")

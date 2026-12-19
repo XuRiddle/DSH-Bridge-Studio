@@ -1,6 +1,7 @@
 import { redact, revision } from './config-store.mjs';
 import { SERVICE_IDS } from './integrations.mjs';
 import { CHAT_TOOL_IDS } from './chat-tools.mjs';
+import { BusySettings } from './reply-control.mjs';
 import crypto from 'node:crypto';
 
 export class DemoIntegrations {
@@ -8,9 +9,10 @@ export class DemoIntegrations {
     this.events = [{ time: new Date().toISOString(), message: '离线演示：所有操作只影响模拟状态', level: 'info' }];
     this.jobs = new Map(); this.running = new Set(['dsh', 'snowluma', 'qq-main', 'qq-small']);
     this.replyState = { enabled: false, epoch: 0, pending: false, adapters: [{ channel: 'qq-main', online: true }, { channel: 'qq-small', online: true }, { channel: 'wechat-personal', online: true }] };
-    this.replyControl = { snapshot: async () => structuredClone(this.replyState), set: async (enabled, epoch) => {
+    const busy = new BusySettings();
+    this.replyControl = { busy, snapshot: async () => ({ ...structuredClone(this.replyState), busy: busy.read() }), set: async (enabled, epoch) => {
       if (typeof enabled !== 'boolean' || epoch !== this.replyState.epoch) throw Object.assign(new Error('接管状态已变化。'), { status: 409 });
-      this.replyState = { ...this.replyState, enabled, epoch: epoch + 1 }; return structuredClone(this.replyState);
+      this.replyState = { ...this.replyState, enabled, epoch: epoch + 1 }; return this.replyControl.snapshot();
     } };
     const exportJobs = [];
     this.exports = {

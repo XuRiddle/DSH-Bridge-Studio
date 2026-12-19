@@ -71,6 +71,28 @@ function fakeContext(gateway) {
   };
 }
 
+test('the new model catalog falls back only for an absent endpoint on an older Host', async () => {
+  for (const code of ['gateway/invocation-unavailable', 'gateway/permission-denied']) {
+    const calls = [];
+    const {ctx} = fakeContext({
+      stream() { assert.fail('unexpected stream'); },
+      invoke({namespace,method,args}) {
+        const endpoint = namespace + '/' + method;
+        calls.push(endpoint);
+        assert.deepEqual(args, {});
+        if (endpoint === 'models/catalog') {
+          throw Object.assign(new Error('catalog error'), { name:'TypertGatewayError', code, endpoint });
+        }
+        return { groups: [], failures: [] };
+      }
+    });
+    const result = await modernHarnessApi(ctx).llm.models({ rpcId: 'fixture' });
+    const legacy = code === 'gateway/invocation-unavailable';
+    assert.equal(result.result.ok, legacy);
+    assert.deepEqual(calls, legacy ? ['models/catalog', 'session/modelCatalog'] : ['models/catalog']);
+  }
+});
+
 function catalogFixture() {
   const reads = [];
   let catalog = {
@@ -81,7 +103,7 @@ function catalogFixture() {
   const { ctx } = fakeContext({
     stream() { assert.fail('model lists do not need streams'); },
     invoke(request) {
-      assert.equal(`${request.namespace}/${request.method}`, 'session/modelCatalog');
+      assert.equal(`${request.namespace}/${request.method}`, 'models/catalog');
       assert.deepEqual(request.args, {});
       reads.push(request);
       return read();
@@ -332,7 +354,7 @@ test('modern adapter maps the narrow legacy API without changing HarnessClient',
           }],
         };
       }
-      if (endpoint === 'session/modelCatalog') return catalog;
+      if (endpoint === 'models/catalog') return catalog;
       if (endpoint === 'session/page') {
         pageCalls += 1;
         return {

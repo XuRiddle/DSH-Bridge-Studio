@@ -3,6 +3,7 @@ import { createWeixinRpcHandler, installWeixinRpc, WEIXIN_RPC_CHANNEL } from './
 import { installProductionChannel } from '../shared/startup.mjs';
 import { publicChannelStartupError } from '../shared/startup-error.mjs';
 import { createWeixinDiagnostics } from '../../../../src/channels/weixin/connection-error.mjs';
+import { createStudioControl, studioBundle } from '../../../../src/studio-control.mjs';
 
 export const name = 'dsh-weixin-host';
 export const inject = ['connection', 'credentials', 'typertGateway'];
@@ -19,7 +20,13 @@ export async function apply(ctx, config = {}) {
     channel: 'weixin',
     rpcChannel: WEIXIN_RPC_CHANNEL,
     createProduction: () => createProductionController(ctx, config, { ...config.internals, diagnostics }),
-    createHandler: controller => createWeixinRpcHandler(controller, rpcOptions),
+    createHandler: controller => {
+      const handle = createWeixinRpcHandler(controller, rpcOptions);
+      const managed = !!createStudioControl(import.meta.url, 'weixin-guard-check');
+      return (endpoint, payload, signal) => endpoint === 'studio.guard'
+        ? { ok: true, value: { managed, bundle: studioBundle } }
+        : handle(endpoint, payload, signal);
+    },
     reportStartupError: (error, warning) => diagnostics.report(error, {
       operation: 'startup', stage: warning ? 'connection.stop' : 'startup.load', warning,
       code: publicChannelStartupError('weixin', error).code,

@@ -6,6 +6,7 @@ import { compile, sensitive } from '../../../packages/chat-insights/persona.mjs'
 import { callModel } from '../../../packages/chat-insights/provider.mjs';
 import { VisionLabels } from './vision.mjs';
 import { parseModelJson } from '../../../packages/chat-insights/contract.mjs';
+import control from '../../../packages/reply-control/core.cjs';
 
 const HOUR=3600000, DAY=24*HOUR;
 const invalid=message=>{throw new Error(message);};
@@ -329,6 +330,10 @@ ${JSON.stringify(data)}`;
         if(match) {
           try {
             this.insights.store.transaction(()=>{
+              // A trigger just before the wake-up boundary must not cause a
+              // late sticker. Check the incoming time as well as enqueue time.
+              const quiet=at=>control.recipientWindow(this.db,p.platform,p.account,p.peer,at)?.policy.replyProbability===0;
+              if(quiet(meta.lastPeerAt)||quiet(this.clock()))return;
               if(this.db.prepare("SELECT 1 FROM share_outbox WHERE dataset=? AND origin='reaction' AND created>?").get(id,now-30*60000))return;
               this.queue(p,'reaction','',match.id,connection);
               this.db.prepare('UPDATE share_media SET last_used=? WHERE id=?').run(now,match.id);

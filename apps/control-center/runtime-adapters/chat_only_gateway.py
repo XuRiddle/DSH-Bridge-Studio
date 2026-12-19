@@ -31,6 +31,14 @@ def install_chat_only_gateway(main_module):
             # cannot choose a different patch by switching modes or personas.
             settings = config.load_settings(config.CONFIG_DIR)
             validate_chat_policy(yaml.safe_load(policy_path.read_text(encoding="utf-8")))
+            # Older saved policies predate DSH 0.3's team tool. Add new
+            # restrictions to the generated patch without rewriting the policy.
+            policy = getattr(settings, "group_policy", None)
+            if policy is not None:
+                validate_chat_policy(vars(policy))
+                policy.disabled_tools = list(dict.fromkeys([
+                    *policy.disabled_tools, "tool-agent-team", "tool-str-replace-editor", "tool-ask-user",
+                ]))
             restricted_patch = config.render_group_patch(settings)
             if not Path(restricted_patch).is_file():
                 raise RuntimeError("微信代聊权限补丁不可用，已停止调用 DSH。")

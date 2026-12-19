@@ -6,6 +6,7 @@ import { Worker } from 'node:worker_threads';
 import { trainingRequest } from '../../../packages/chat-insights/behavior-model.mjs';
 import { settings as behaviorSettings } from '../../../packages/chat-insights/learning-store.mjs';
 import { personaRequest } from '../../../packages/chat-insights/persona-extract.mjs';
+import { relations, validateRelation } from '../../../packages/chat-insights/relationships.mjs';
 import { InsightStore } from '../../../packages/chat-insights/store.mjs';
 import { within, hash, json } from '../../../packages/chat-insights/importers.mjs';
 import { validateProvider } from '../../../packages/chat-insights/provider.mjs';
@@ -111,7 +112,7 @@ export class InsightManager {
     if(!provider.dshProvider||!provider.dshModel)throw new Error('DSH 桌面尚无明确模型选择，请在 DSH 选好模型后重试。');
     return provider;
   }
-  async status(){await this.ready;return {datasets:this.store.list(),jobs:[...this.jobs.values()].slice(-50).reverse().map(j=>this.publicJob(j)),settings:this.publicSettings(),roots:this.roots,demo:this.demo,demoDataset:this.demoDataset,autoNotice:this.autoNotice||''};}
+  async status(){await this.ready;return {datasets:this.store.list(),relations,jobs:[...this.jobs.values()].slice(-50).reverse().map(j=>this.publicJob(j)),settings:this.publicSettings(),roots:this.roots,demo:this.demo,demoDataset:this.demoDataset,autoNotice:this.autoNotice||''};}
   publicJob(job){const {request,...value}=job;return ['persona','behavior'].includes(job.action)?{...value,datasetId:request.datasetId}:value;}
   async saveJob(job){const value=JSON.stringify(job),file=path.join(this.stateRoot,'jobs',job.id+'.json');const task=(this.jobWrites.get(job.id)||Promise.resolve()).catch(()=>{}).then(async()=>{const temp=file+'.'+crypto.randomUUID()+'.tmp';await fs.writeFile(temp,value,{mode:0o600});await fs.rename(temp,file);});this.jobWrites.set(job.id,task);return task;}
   async sources(){
@@ -139,6 +140,7 @@ export class InsightManager {
     if(['preview','import'].includes(action)){
       request=await this.resolveSource(body);for(const key of ['selfId','peerId','selfName','peerName'])if(body[key]!==undefined&&(typeof body[key]!=='string'||body[key].length>200))throw new Error('身份字段无效。');
       request=Object.fromEntries(['source','exportJobId','selfId','peerId','selfName','peerName','exportAccount','exportContact'].filter(k=>request[k]!==undefined).map(k=>[k,request[k]]));request.analyzeAfterImport=action==='import'&&body.analyzeAfterImport===true;
+      if(action==='import' && body.relation!==undefined)request.relation=validateRelation(body.relation);
     }
     if(action==='behavior'){
       request=trainingRequest(this.store,body);

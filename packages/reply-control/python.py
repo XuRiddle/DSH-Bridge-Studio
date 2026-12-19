@@ -1,9 +1,11 @@
 """Python side of the shared Studio reply state and send barrier."""
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
+import random
 import re
 import sqlite3
 from contextlib import closing
@@ -11,6 +13,7 @@ from pathlib import Path
 import threading
 import time
 import uuid
+import warnings
 
 _lease = ContextVar('studio_reply_lease', default=None)
 
@@ -24,6 +27,79 @@ def read_json(file, default):
         return json.loads(Path(file).read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return default
+
+
+def valid_busy(value):
+    if not isinstance(value, dict):
+        return False
+    revision = value.get('revision')
+    chance, low, high = (value.get(k) for k in ('probability', 'minMinutes', 'maxMinutes'))
+    return (type(revision) is int and 0 <= revision <= 2**53 - 1
+            and all(type(number) in (int, float) for number in (chance, low, high))
+            and 0 <= chance <= 100 and 0 <= low <= high <= 1440)
+
+
+def busy_delay_ms(value):
+    """Keep validation, probability boundaries and millisecond rounding in sync with core.cjs."""
+    if not valid_busy(value) or not value['probability'] or not value['maxMinutes']:
+        return 0
+    chance, low, high = value['probability'], value['minMinutes'], value['maxMinutes']
+    if chance < 100 and random.random() >= chance / 100:
+        return 0
+    minutes = low if low == high else low + random.random() * (high - low)
+    return int(minutes * 60000 + .5)
+
+
+def _window_now():
+    # Match Studio's clock even if the bridge host has another system timezone.
+    local = datetime.fromtimestamp(time.time(), timezone(timedelta(hours=8)))
+    return local.isoweekday(), local.strftime('%H:%M')
+
+
+def _active_window(windows, day, clock):
+    if not isinstance(windows, list) or len(windows) > 32:
+        raise ValueError('Invalid schedule')
+    for window in windows:
+        if not isinstance(window, dict):
+            raise ValueError('Invalid schedule entry')
+        start, end, days, label = (window.get(k) for k in ('start', 'end', 'days', 'label'))
+        chance = window.get('replyProbability')
+        policy = {k: window.get(k) for k in ('replyProbability', 'probability', 'minMinutes', 'maxMinutes')}
+        policy['revision'] = 0
+        if (not isinstance(label, str) or not label.strip() or re.search(r'[\x00-\x1f]', label)
+                or len(label.encode('utf-16-le')) > 48
+                or not all(isinstance(v, str) and re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]', v)
+                    for v in (start, end)) or start == end
+                or not isinstance(days, list) or not 1 <= len(days) <= 7
+                or not all(type(d) is int and 1 <= d <= 7 for d in days)
+                or len(set(days)) != len(days)
+                or type(chance) not in (int, float) or not 0 <= chance <= 100
+                or not valid_busy(policy)):
+            raise ValueError('Invalid schedule entry')
+        # A Monday 23:00–07:00 window owns Tuesday's early hours too.
+        if start < end:
+            matched = day in days and start <= clock < end
+        else:
+            matched = (day in days and clock >= start) or ((day - 1 or 7) in days and clock < end)
+        if matched:
+            return policy
+    return None
+
+
+def _scheduled_policy(db, tables, account, peer):
+    day, clock = _window_now()
+    local_row = global_row = None
+    if account and 'busy_windows' in tables:
+        local_row = db.execute("""SELECT contact_windows, relation_windows FROM busy_windows
+                                  WHERE platform='wechat' AND account=? AND peer=?""", (account, peer)).fetchone()
+    if 'busy_schedules' in tables:
+        global_row = db.execute("SELECT windows FROM busy_schedules WHERE scope='global'").fetchone()
+    schedules = [json.loads(raw) for raw in (local_row or ()) + (global_row or ()) if raw is not None]
+    for windows in schedules:
+        policy = _active_window(windows, day, clock)
+        if policy is not None:
+            return policy
+    return None
 
 
 def atomic(file, value):
@@ -41,6 +117,7 @@ class ReplyGate:
         self.channel = channel
         self.callbacks = {}
         self.active_keys = set()
+        self._busy = {}
         self.ids = {}
         self.lock = threading.RLock()
         self.last_epoch = None
@@ -57,6 +134,8 @@ class ReplyGate:
             return ''
         try:
             with closing(sqlite3.connect(file.resolve().as_uri() + '?mode=ro', uri=True, timeout=.15)) as db:
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE name='persona_profiles'").fetchone():
+                    return ''
                 row = db.execute("SELECT published FROM persona_profiles WHERE platform='wechat' AND account=? AND peer=?",
                                  (account, peer)).fetchone()
         except sqlite3.Error as error:
@@ -90,11 +169,15 @@ class ReplyGate:
             else:
                 terms.update(word[i:i+2] for i in range(len(word)-1))
         memories = profile['memories']
+        labels = profile.get('memoryLabels', [])
+        # Match only the raw fact. The label identifies its scope to the model.
+        entries = [(text, f'【{labels[i]}】{text}' if i < len(labels) and labels[i] else text)
+                   for i, text in enumerate(memories)]
         if terms:
-            ranked = [(sum(term in text.lower() for term in terms), text) for text in memories]
+            ranked = [(sum(term in text.lower() for term in terms), display) for text, display in entries]
             selected = [text for score, text in sorted(ranked, key=lambda pair: -pair[0]) if score][:5]
         else:
-            selected = memories[:3]
+            selected = [display for _, display in entries[:3]]
         if not profile['prefix'] and not selected:
             return ''
         lines = ['【本次私聊的个人表达参考】',
@@ -122,7 +205,120 @@ class ReplyGate:
         state = self.state()
         lease = self.lease() if lease is None else lease
         if isinstance(lease, int): lease = (lease, self.incarnation)
-        return not self.closed and state['enabled'] and (state['epoch'], self.incarnation) == lease and (self.applied_epoch is None or self.applied_epoch == state['epoch'])
+        destination = None
+        if isinstance(lease, tuple) and len(lease) == 4:
+            destination = lease[3]
+            lease = lease[:3] if lease[2] is not None else lease[:2]
+        if isinstance(lease, tuple) and len(lease) == 3:
+            # A turn must still belong to its original listener even
+            # after it enters the GUI queue. Detach/re-attach invalidates it.
+            key, callback = lease[2]
+            if self.callbacks.get(key) is not callback:
+                return False
+            lease = lease[:2]
+        valid = not self.closed and state['enabled'] and (state['epoch'], self.incarnation) == lease and (self.applied_epoch is None or self.applied_epoch == state['epoch'])
+        return valid and (not destination or not self.quiet_now(*destination))
+
+    def private_delivery(self, account, peer):
+        # Only automatic private tasks carry a time guard through GUI retries.
+        # Manual sends, commands and proactive plans keep their normal lease.
+        lease = self.lease()
+        listener = lease[2] if len(lease) >= 3 else None
+        return self.operation((*lease[:2], listener, (account, peer)))
+
+    def cancel_busy(self, key):
+        with self.lock:
+            pending = self._busy.pop(key, None)
+            if pending:
+                pending['timer'].cancel()
+
+    def quiet_now(self, account, peer):
+        window = self.busy_policy(account, peer, windows_only=True)
+        return window is not None and window['replyProbability'] == 0
+
+    def busy_policy(self, account, peer, *, windows_only=False):
+        """Use the current account and recipient, regardless of any selected profile."""
+        file = self.directory.parent / 'chat-insights' / 'insights.sqlite'
+        if (self.channel == 'wechat-personal' and peer
+                and not peer.endswith('@chatroom') and file.is_file()):
+            try:
+                with closing(sqlite3.connect(file.resolve().as_uri() + '?mode=ro', uri=True, timeout=.1)) as db:
+                    db.execute('BEGIN')
+                    tables = {r[0] for r in db.execute("""SELECT name FROM sqlite_master
+                                WHERE name IN ('busy_schedules','busy_windows','busy_effective')""")}
+                    if 'busy_schedules' in tables or 'busy_windows' in tables:
+                        window = _scheduled_policy(db, tables, account, peer)
+                        if window is not None:
+                            return window
+                    if not windows_only and account and 'busy_effective' in tables:
+                        row = db.execute("SELECT policy FROM busy_effective WHERE platform=? AND account=? AND peer=?",
+                                         ('wechat', account, peer)).fetchone()
+                        if row and row[0] is not None:
+                            policy = json.loads(row[0])
+                            if valid_busy(policy):
+                                return policy
+                            raise ValueError('Invalid busy policy')
+            except (OSError, sqlite3.Error, ValueError, TypeError):
+                warnings.warn('无法核对私聊时段，本轮不自动回复。', RuntimeWarning)
+                return {'revision': 0, 'replyProbability': 0, 'probability': 0, 'minMinutes': 1, 'maxMinutes': 5}
+        return None if windows_only else read_json(self.directory / 'busy.json', None)
+
+    def defer_private(self, key, mode, body, limit, respond, *, account=None):
+        """Coalesce private follow-ups until the first deadline, without holding
+        the per-chat listener thread, a generation slot, or the GUI send lock."""
+        if self.channel != 'wechat-personal' or key.endswith('@chatroom'):
+            return False
+        lease = self.lease()
+        policy = self.busy_policy(account, key)
+        chance = policy.get('replyProbability', 100) if isinstance(policy, dict) else 100
+        if chance == 0:
+            self.cancel_busy(key)
+            return True  # Keep the journal, but never append this text to an earlier batch.
+        with self.lock:
+            self.check(lease)
+            callback = self.callbacks.get(key)
+            previous = self._busy.get(key)
+            if previous:
+                if previous['lease'] == lease and previous['mode'] == mode and previous['account'] == account:
+                    previous['body'] = (previous['body'] + '\n' + body)[-limit:]
+                    return True
+                # Never carry a previous request across model channels.
+                self.cancel_busy(key)
+            if chance < 100 and random.random() >= chance / 100:
+                return True
+            if callback is None:
+                return False
+            delay = busy_delay_ms(policy)
+            if not delay:
+                return False
+
+            def release():
+                # Called under the same listener lock as new messages. Claim
+                # the current batch once; a cancelled timer cannot claim a new one.
+                with self.lock:
+                    if self._busy.get(key) is not pending:
+                        return
+                    self._busy.pop(key)
+                if not self.quiet_now(account, key):
+                    respond(pending['body'])
+
+            def wake():
+                try:
+                    with self.operation(lease):
+                        callback(None, None, deferred=release)
+                except ReplyPaused:
+                    pass
+                finally:
+                    with self.lock:
+                        if self._busy.get(key) is pending:
+                            self._busy.pop(key)
+
+            timer = threading.Timer(delay / 1000, wake)
+            timer.daemon = True
+            pending = {'lease': lease, 'account': account, 'body': body, 'mode': mode, 'timer': timer}
+            self._busy[key] = pending
+            timer.start()
+            return True
 
     def check(self, lease=None):
         if not self.valid(lease):
@@ -185,6 +381,8 @@ class ReplyGate:
             identifier = str(message.get('id') or (json.dumps(parts, default=str) if any(p is not None for p in parts) else uuid.uuid4().hex))
             if identifier in {r['id'] for r in rows}:
                 return
+            if direction == 'self':
+                self.cancel_busy(key)
             raw = {k: message[k] for k in ('content', 'sender_id', 'type', 'local_id', 'sort_seq', 'timestamp') if k in message}
             row = {'id': identifier, 'direction': direction, 'text': str(message.get('content') or ''), 'raw': raw, 'time': int(time.time()*1000), 'epoch': self.state()['epoch']}
             with (directory / 'messages.jsonl').open('a', encoding='utf-8') as output:
@@ -220,12 +418,17 @@ class ReplyGate:
                 state = self.state()
                 if state['epoch'] != self.last_epoch:
                     self.last_epoch = state['epoch']
-                    if not state['enabled']:
-                        for key in list(self.active_keys):
-                            file = self.conversation(key) / 'meta.json'
-                            meta = read_json(file, None)
-                            if meta:
-                                atomic(file, {**meta, 'pending': True})
+                    with self.lock:
+                        waiting = [key for key, entry in self._busy.items()
+                                   if not state['enabled'] or entry['lease'][0] != state['epoch']]
+                        for key in waiting:
+                            self.cancel_busy(key)
+                        if not state['enabled']:
+                            for key in self.active_keys.union(waiting):
+                                file = self.conversation(key) / 'meta.json'
+                                meta = read_json(file, None)
+                                if meta:
+                                    atomic(file, {**meta, 'pending': True})
                     self.applied_epoch = state['epoch']
                     if state['enabled']:
                         for key, callback in list(self.callbacks.items()):
@@ -259,6 +462,9 @@ class ReplyGate:
     def close(self):
         self.closed = True
         self._stop.set()
+        with self.lock:
+            for key in list(self._busy):
+                self.cancel_busy(key)
         thread = getattr(self, '_thread', None)
         if thread and thread is not threading.current_thread(): thread.join(timeout=1)
         self._watching = False
@@ -289,6 +495,8 @@ class ReplyGate:
             def check():
                 nonlocal observed_peer_at
                 self.check(lease)
+                if task['origin'] == 'reaction' and self.quiet_now(account, peer):
+                    raise ReplyPaused('quiet hours')
                 if (not re.fullmatch(r'[a-zA-Z0-9_-]{1,160}', peer) or task['epoch'] != lease[0]
                         or now() >= task['expires']):
                     raise ReplyPaused('stale share')

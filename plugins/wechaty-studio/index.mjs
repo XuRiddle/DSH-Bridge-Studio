@@ -15,7 +15,7 @@ export function attachStudio({bot,FileBox,root,account,selfId,peers,reply,onErro
     throw new Error('请提供工作区、已授权客户端、本人身份和明确的私聊白名单。');
   const gate=gateModule.createGate(root,'wechat-wechaty');
   const file=path.join(root,'.local/chat-insights/insights.sqlite');
-  const allowed=new Set(peers),inflight=new Map();
+  const allowed=new Set(peers),inflight=new Map(),waiting=new Map();
   let closed=false,busy=false;
   function bound(peer){
     if(closed||bot.currentUser?.id!==selfId||!allowed.has(peer))return null;
@@ -58,6 +58,33 @@ export function attachStudio({bot,FileBox,root,account,selfId,peers,reply,onErro
       }}));
     } finally{busy=false;}
   }
+  function cancelWait(peer) {
+    clearTimeout(waiting.get(peer)?.timer);
+    waiting.delete(peer);
+    gate.clearBusy(peer);
+  }
+  function resetTurns() {
+    inflight.clear();
+    for(const peer of waiting.keys())cancelWait(peer);
+  }
+  async function answer(peer,{id,text,lease,at}) {
+    if(!gate.valid(lease)||gate.quietNow(peer,account))return;
+    const profile=bound(peer);
+    if(!profile||profile.at!==at)return;
+    inflight.set(peer,id);
+    try {
+      await gate.run(async()=>{
+        const value=await gate.operation(signal=>reply({text,profile:personal.renderProfile(profile,text),signal}));
+        if(typeof value!=='string'||!value.trim()||gate.isNoReply(value)||value.length>1500)return;
+        const friend=await contact(peer);
+        await gate.send(async()=>{
+          if(inflight.get(peer)!==id||bound(peer)?.at!==profile.at||gate.quietNow(peer,account))return;
+          await friend.say(value.trim());
+          personal.noteGenerated(root,'wechat',account,peer,value);
+        });
+      },lease);
+    }finally{if(inflight.get(peer)===id)inflight.delete(peer);}
+  }
   async function receive(message) {
     if(closed||message.room()||!message.id||!message.text)return;
     const self=message.self();
@@ -70,31 +97,39 @@ export function attachStudio({bot,FileBox,root,account,selfId,peers,reply,onErro
     const fresh=gate.record(peer,{id:String(message.id),text,direction:self?'self':'peer',time});
     if(!fresh)return;
     inflight.delete(peer);
-    if(!gate.valid())return;
+    if(!gate.valid()){cancelWait(peer);return;}
     const meta=gateModule.json(path.join(gate.conversation(peer),'meta.json'),null);
     if(meta?.pending)gate.reviewed(peer,meta.count);
-    if(self||!reply||!text.trim()||!time||Math.abs(Date.now()-time)>60000)return;
-    const lease=gate.lease();inflight.set(peer,message.id);
-    try {
-      await gate.run(async()=>{
-        const value=await gate.operation(signal=>reply({text,profile:personal.renderProfile(profile,text),signal}));
-        if(typeof value!=='string'||!value.trim()||gate.isNoReply(value)||value.length>1500)return;
-        const friend=await contact(peer);
-        await gate.send(async()=>{
-          if(inflight.get(peer)!==message.id||bound(peer)?.at!==profile.at)return;
-          await friend.say(value.trim());
-          personal.noteGenerated(root,'wechat',account,peer,value);
-        });
-      },lease);
-    }finally{if(inflight.get(peer)===message.id)inflight.delete(peer);}
+    if(self||!reply||!text.trim()||!time||Math.abs(Date.now()-time)>60000){cancelWait(peer);return;}
+    const pending=waiting.get(peer);
+    if(pending && pending.at===profile.at && gate.valid(pending.lease)){
+      if(gate.quietNow(peer,account)){cancelWait(peer);return;}
+      pending.id=message.id;
+      pending.text=(pending.text+'\n'+text).slice(-4000);
+      return;
+    }
+    if(pending)cancelWait(peer);
+    const turn={id:message.id,text,lease:gate.lease(),at:profile.at};
+    const until=gate.busyUntil(peer,account);
+    if(until<0)return;
+    if(!until)return answer(peer,turn);
+    // Keep incoming events flowing. No model request or send lock is held
+    // while the peer's private messages accumulate against a fixed deadline.
+    waiting.set(peer,turn);
+    turn.timer=setTimeout(()=>{
+      if(waiting.get(peer)!==turn)return;
+      cancelWait(peer);
+      answer(peer,turn).catch(()=>onError('延迟私聊回复未完成，请检查客户端和绑定。'));
+    },Math.max(0,until-Date.now()));
+    turn.timer.unref?.();
   }
   const onMessage=m=>receive(m).catch(()=>onError('微信消息处理未完成，请检查客户端和绑定。'));
-  gate.watch({pause:()=>inflight.clear()});
+  gate.watch({pause:resetTurns});
   bot.on('message',onMessage);
   const timer=poll?setInterval(()=>dispatch().catch(()=>onError('微信分享队列不可用。')),2500):null;
   timer?.unref?.();
   return {dispatch,receive,ready:gate.transition,close(){
-    closed=true;clearInterval(timer);inflight.clear();gate.close();
+    closed=true;clearInterval(timer);resetTurns();gate.close();
     bot.off?.('message',onMessage);
   }};
 }

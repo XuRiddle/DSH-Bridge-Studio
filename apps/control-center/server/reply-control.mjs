@@ -1,12 +1,48 @@
 import fs from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import control from '../../../packages/reply-control/core.cjs';
-const { ReplyGate, atomic, json } = control;
+const { ReplyGate, atomic, json, defaultBusy, validBusy } = control;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// A timing preference is independent of takeover epochs. Demo instances
+// keep it entirely in memory, even when a real installation is present.
+export class BusySettings {
+  constructor(file) {
+    this.file = file;
+    this.value = defaultBusy;
+  }
+  read({ forWrite = false } = {}) {
+    if (!this.file) return { ...this.value };
+    let value;
+    try { value = JSON.parse(readFileSync(this.file, 'utf8')); }
+    catch (error) {
+      if (error.code === 'ENOENT') return { ...defaultBusy };
+      // An unreadable preference must not prevent owner takeover. Never
+      // overwrite it if the original bytes could not be read.
+      if (forWrite && !(error instanceof SyntaxError)) throw error;
+    }
+    if (!validBusy(value)) return { ...defaultBusy, invalid: true };
+    const { revision, probability, minMinutes, maxMinutes } = value;
+    return { revision, probability, minMinutes, maxMinutes };
+  }
+  save(input) {
+    if (!validBusy(input)) throw new Error('概率应为 0–100%，等待时间应为 0–1440 分钟，最短时间不能超过最长时间。');
+    const previous = this.read({ forWrite: true });
+    if (input.revision !== previous.revision)
+      throw Object.assign(new Error('忙碌设置已在其他窗口修改，请重新读取后再保存。'), { status: 409 });
+    const { probability, minMinutes, maxMinutes } = input;
+    const next = { revision: previous.revision + 1, probability, minMinutes, maxMinutes };
+    if (this.file) atomic(this.file, next);
+    else this.value = next;
+    return { ...next };
+  }
+}
 
 export class ReplyControl {
   constructor(layout, platform) {
     this.layout = layout; this.platform = platform; this.gate = new ReplyGate(layout.studioRoot, 'control-center'); this.tail = Promise.resolve();
+    this.busy = new BusySettings(this.gate.busyFile);
   }
   ensure() { if (!json(this.gate.file, null)) atomic(this.gate.file, { enabled: false, epoch: 0, changedAt: Date.now(), manualSince: Date.now() }); }
   async snapshot() {
@@ -19,7 +55,7 @@ export class ReplyControl {
     if (!state.enabled) { try { await fs.access(path.join(this.gate.directory, 'send-lock')); barrierPending = true; } catch {} }
     const processes = typeof this.platform.inspect === 'function' ? await this.platform.inspect() : [];
     const unprotected = processes.filter(p => ['qq-bridge', 'wechat-personal'].includes(p.role) && !adapters.some(a => a.online && (a.pid === p.pid || a.ppid === p.pid || a.pid === p.ppid))).map(p => ({ pid: p.pid, role: p.role }));
-    return { ...state, adapters, unprotected, barrierPending, pending: Boolean(unprotected.length) || adapters.some(row => row.online && (row.appliedEpoch !== state.epoch || ['blocked','pausing','resuming'].includes(row.phase) || row.error)),
+    return { ...state, busy: this.busy.read(), adapters, unprotected, barrierPending, pending: Boolean(unprotected.length) || adapters.some(row => row.online && (row.appliedEpoch !== state.epoch || ['blocked','pausing','resuming'].includes(row.phase) || row.error)),
       title: state.enabled ? 'DSH 自动接管' : '本人接管 · 自动回复暂停',
       detail: '暂停时保留监听和双向上下文；恢复后重新判断，不补发旧草稿。已提交到平台的消息无法撤回。' };
   }

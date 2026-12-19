@@ -33,7 +33,42 @@ function mountShell(){
 function providerVisibility(){const apiMode=root.querySelector('#insight-mode')?.value==='api';for(const id of ['insight-api-url','insight-api-model','insight-api-key','insight-saved-key'])root.querySelector('#'+id)?.closest('.field')?.classList.toggle('is-hidden',!apiMode);}
 function renderPreview(){
   const target=root.querySelector('#insight-preview');if(!target)return;if(!S.preview){target.innerHTML='';return;}
-  const p=S.preview,n=p.header;target.innerHTML=`<form id="insight-identities" class="insight-preview"><h3>确认双方身份</h3>${n.importWarning?`<p class="notice warning">${esc(n.importWarning)}</p>`:''}<p class="caption">格式：${esc(n.format)}；原始记录 ${p.quality.rawRows} 条；未解析发送者 ${p.quality.unknownSenders} 条。</p><div class="editor-grid"><div class="field"><label for="insight-self-id">我的发送者 ID</label><select id="insight-self-id" name="selfId" required>${options(p.participants.map(x=>[x.id,(x.name||x.id)+' · '+x.count+' 条']),n.selfId)}</select></div><div class="field"><label for="insight-peer-id">对方发送者 ID</label><select id="insight-peer-id" name="peerId" required>${options(p.participants.map(x=>[x.id,(x.name||x.id)+' · '+x.count+' 条']),n.peerId)}</select></div>${field('selfName','我的显示名称','text','我的账号')}${field('peerName','对方显示名称','text',n.name||'对方账号')}</div><div class="button-row"><button class="button" type="submit">仅导入</button><button class="button primary" type="submit" data-import-and-analyze>导入并生成AI报告</button></div></form>`;
+  const p=S.preview,n=p.header;
+  const participants=p.participants.map(x=>[x.id,(x.name||x.id)+' · '+x.count+' 条']);
+  target.innerHTML=`<form id="insight-identities" class="insight-preview"><h3>确认双方身份</h3>
+    ${n.importWarning?`<p class="notice warning">${esc(n.importWarning)}</p>`:''}
+    <p class="caption">格式：${esc(n.format)}；原始记录 ${p.quality.rawRows} 条；未解析发送者 ${p.quality.unknownSenders} 条。</p>
+    <div class="editor-grid">
+    <div class="field"><label for="insight-self-id">我的发送者 ID</label><select id="insight-self-id" name="selfId" required>${options(participants,n.selfId)}</select></div>
+    <div class="field"><label for="insight-peer-id">对方发送者 ID</label><select id="insight-peer-id" name="peerId" required>${options(participants,n.peerId)}</select></div>
+    ${field('selfName','我的显示名称')}${field('peerName','对方显示名称')}
+    <div class="field wide">
+      <label for="insight-relation">与对方的关系（可选）</label>
+      <select id="insight-relation" name="relation" aria-describedby="insight-relation-hint">
+        <option value="">暂不分组或沿用已有关系</option>${options(Object.entries(S.status.relations),'')}
+      </select>
+      <small id="insight-relation-hint">关系会影响个人记忆提取和回复风格。首次分组会停用受影响的已启用资料和自动分享。已有分组请到“个人记忆”修改。</small>
+    </div>
+    </div><div class="button-row"><button class="button" type="submit">仅导入</button><button class="button primary" type="submit" data-import-and-analyze>导入并生成AI报告</button></div></form>`;
+  const fields=target.querySelector('form').elements,drafts=new Map(),initialPeer=fields.peerId.value;
+  let previous;
+  function fillIdentity(){
+    // Keep edits per sender pair so swapping IDs cannot move names or relationship
+    // to another conversation. On re-import prefer saved names over file names.
+    if(previous) drafts.set(previous,{self:fields.selfName.value,peer:fields.peerName.value,relation:fields.relation.value});
+    const self=fields.selfId.value,peer=fields.peerId.value,key=JSON.stringify([self,peer]);
+    const draft=drafts.get(key);
+    const existing=S.status.datasets.find(({meta})=>meta.platform===n.platform && meta.selfId===self &&
+      meta.peerId===peer && (meta.account||meta.selfId)===(n.account||self))?.meta;
+    const peerName=peer===initialPeer?n.name:'';
+    fields.selfName.value=draft?.self??existing?.selfName??'我的账号';
+    fields.peerName.value=draft?.peer??existing?.peerName??(peerName||'对方账号');
+    fields.relation.value=draft?.relation||'';
+    previous=key;
+  }
+  fillIdentity();
+  fields.selfId.addEventListener('change',fillIdentity);
+  fields.peerId.addEventListener('change',fillIdentity);
 }
 function semanticNotice(){return S.report?`<div class="notice ${S.report.analysis.status==='completed'?'':'warning'}">语义分析：${esc(statuses[S.report.analysis.status]||S.report.analysis.status)}，${S.report.analysis.completedBatches}/${S.report.analysis.batches} 批；${S.report.semantic.unreviewed} 项待复核。${S.report.stale?'数据已有更新，此报告保留旧范围，请重新分析。':''}${S.report.analysis.textTruncated?' 部分超长消息仅分析前1400字，详见覆盖提示。':''}</div>`:'<div class="notice">尚未生成AI报告</div>';}
 function compareTable(rows){const n=names();return `<div class="insight-table-wrap"><table class="insight-table"><thead><tr><th>观察维度</th><th>${esc(n.self)}</th><th>${esc(n.peer)}</th></tr></thead><tbody>${rows.map(([label,a,b,kind])=>`<tr><th>${esc(label)}</th><td>${kind?`<button class="button link" data-insight-filter="${kind}" data-actor="self">${a??'未分析'}</button>`:esc(a??'—')}</td><td>${kind?`<button class="button link" data-insight-filter="${kind}" data-actor="peer">${b??'未分析'}</button>`:esc(b??'—')}</td></tr>`).join('')}</tbody></table></div>`;}
@@ -81,7 +116,9 @@ async function refresh(){
   if(!root?.isConnected||S.polling)return;S.polling=true;
   try{
     const before=S.status?.jobs||[],next=await api('/api/insights/status');S.status=next;
-    for(const job of next.jobs){const previous=before.find(j=>j.id===job.id);if(job.status!=='completed'||previous?.status==='completed')continue;
+    for(const job of next.jobs){const previous=before.find(j=>j.id===job.id);
+      if(job.action==='import' && terminal(job.status) && job.status!=='completed' && S.manualImports.delete(job.id))toast(job.message,true);
+      if(job.status!=='completed'||previous?.status==='completed')continue;
       if(job.action==='preview'&&job.id===S.previewJob){S.preview=job.result;S.importSource=job.result.exportJobId?{exportJobId:job.result.exportJobId}:{source:job.result.source};renderPreview();root.querySelector('#insight-preview')?.scrollIntoView({block:'nearest'});}
       if(job.action==='import'){
         const mine=S.manualImports.has(job.id);S.manualImports.delete(job.id);

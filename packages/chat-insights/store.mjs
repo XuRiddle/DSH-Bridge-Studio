@@ -3,6 +3,9 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { installLearning } from './learning-store.mjs';
 import { installPersona } from './persona.mjs';
+import { assignRelation, getRelation, validateRelation } from './relationships.mjs';
+import { installBusy, syncBusyTarget } from './busy-overrides.mjs';
+import { installSchedule } from './busy-schedule.mjs';
 import { hash, json } from './importers.mjs';
 import { statistics, semanticCounts, validateScope, coverage } from './metrics.mjs';
 import { validateEvent, PROMPT_VERSION } from './contract.mjs';
@@ -18,11 +21,13 @@ export class InsightStore {
     CREATE TABLE IF NOT EXISTS batches(cache_key TEXT PRIMARY KEY,payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS events(analysis TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(analysis,id));
     CREATE TABLE IF NOT EXISTS corrections(dataset TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(dataset,id));
-    CREATE TABLE IF NOT EXISTS findings(analysis TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(analysis,id));`);installPersona(this.db);installLearning(this.db);this.hasFindings=true;}
+    CREATE TABLE IF NOT EXISTS findings(analysis TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(analysis,id));`);installPersona(this.db);installLearning(this.db);installBusy(this.db);installSchedule(this.db);this.hasFindings=true;}
   close(){this.db.close();}
   transaction(fn){this.db.exec('BEGIN IMMEDIATE');try{const result=fn();this.db.exec('COMMIT');return result;}catch(error){this.db.exec('ROLLBACK');throw error;}}
   importData(data,options={}){
     const h=data.header,selfId=h.selfId,peerId=h.peerId;
+    const relation=options.relation===undefined?'':validateRelation(options.relation);
+    const check=()=>{if(options.shouldCancel?.()){const e=new Error('分析已取消。');e.name='AbortError';throw e;}};
     if(!selfId||!peerId||selfId===peerId||![selfId,peerId].every(id=>data.participants.some(p=>p.id===id)))throw new Error('请确认两个不同的发送者 ID，且两人都出现在导出中。');
     if(data.quality.invalidTimes)throw new Error('导出含有无效时间，请修正来源后重新导入。');
     const id=hash([h.platform,h.account||selfId,selfId,peerId]).slice(0,32),old=this.dataset(id,false);
@@ -31,12 +36,22 @@ export class InsightStore {
     return this.transaction(()=>{
       const prior=this.db.prepare('SELECT 1 FROM imports WHERE dataset=? AND digest=?').get(id,data.digest);
       const priorVersion=this.dataset(id,false)?.version||0;
-      if(prior){this.db.prepare('UPDATE datasets SET meta=? WHERE id=?').run(JSON.stringify(meta),id);return {datasetId:id,added:0,reused:true};}
-      this.db.prepare('INSERT INTO datasets(id,meta,version,updated) VALUES(?,?,0,?) ON CONFLICT(id) DO UPDATE SET meta=excluded.meta,updated=excluded.updated').run(id,JSON.stringify(meta),new Date().toISOString());
+      if(prior)this.db.prepare('UPDATE datasets SET meta=? WHERE id=?').run(JSON.stringify(meta),id);
+      else this.db.prepare('INSERT INTO datasets(id,meta,version,updated) VALUES(?,?,0,?) ON CONFLICT(id) DO UPDATE SET meta=excluded.meta,updated=excluded.updated').run(id,JSON.stringify(meta),new Date().toISOString());
+      // Re-importing the same file may set a first relationship. Background imports
+      // omit the field and must never move a contact between groups.
+      if(relation){
+        const current=getRelation(this.db,id);
+        if(current && current!==relation)throw new Error('该联系人已有其他关系分组。请留空沿用，或在“个人记忆”中修改关系后再导入。');
+        if(!current)assignRelation(this.db,id,relation);
+      }
+      syncBusyTarget(this.db,id,meta);
+      if(prior){check();return {datasetId:id,added:0,reused:true};}
       const find=this.db.prepare('SELECT fingerprint FROM messages WHERE dataset=? AND id=?'),insert=this.db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)');let added=0,duplicates=0;
-      for(const m of data.rows){if(options.shouldCancel?.()){const e=new Error('分析已取消。');e.name='AbortError';throw e;}const existing=find.get(id,m.id);if(existing){if(existing.fingerprint!==m.fingerprint)throw new Error('同一消息 ID 的内容或身份发生冲突，已回滚导入。');duplicates++;continue;}insert.run(id,m.id,m.ts,m.actor,m.fingerprint,JSON.stringify({...m,importVersion:priorVersion+1}));added++;}
+      for(const m of data.rows){check();const existing=find.get(id,m.id);if(existing){if(existing.fingerprint!==m.fingerprint)throw new Error('同一消息 ID 的内容或身份发生冲突，已回滚导入。');duplicates++;continue;}insert.run(id,m.id,m.ts,m.actor,m.fingerprint,JSON.stringify({...m,importVersion:priorVersion+1}));added++;}
       this.db.prepare('INSERT INTO imports VALUES(?,?,?)').run(id,data.digest,JSON.stringify({sources:data.sources,quality:data.quality,added,duplicates,at:new Date().toISOString()}));
       if(added)this.db.prepare('UPDATE datasets SET version=version+1 WHERE id=?').run(id);
+      check();
       return {datasetId:id,added,duplicates,reused:false};
     });
   }

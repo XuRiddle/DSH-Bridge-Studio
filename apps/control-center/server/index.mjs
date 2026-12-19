@@ -9,6 +9,7 @@ import { redact } from './config-store.mjs';
 import { InsightManager } from './chat-insights.mjs';
 import { Sharing, routeSharing } from './sharing.mjs';
 import { routeInsights } from './insights-routes.mjs';
+import { busySchedule } from '../../../packages/chat-insights/busy-overrides.mjs';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const headers = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store',
@@ -38,7 +39,7 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       const url = new URL(request.url, `http://${hostHeader}`);
       if (url.pathname === '/health' && request.method === 'GET') return send(200, { app: 'dsh-bridge-control-center', version: '1.0.0', demo });
       if (url.pathname === '/favicon.ico') { response.writeHead(204, headers); response.end(); return; }
-      if (['/', '/app.js', '/exports-ui.js', '/insights-ui.js', '/insights-visuals.js', '/insights-upload.js', '/style.css', '/insights.css', '/persona.css', '/persona-ui.js', '/sharing-ui.js', '/sharing.css', '/learning-ui.js', '/learning.css', '/icons.svg', '/bridge.webp'].includes(url.pathname) && request.method === 'GET') {
+      if (['/', '/app.js', '/weixin-ui.js', '/exports-ui.js', '/insights-ui.js', '/insights-visuals.js', '/insights-upload.js', '/style.css', '/insights.css', '/persona.css', '/persona-ui.js', '/persona-busy.js', '/busy-schedule.js', '/sharing-ui.js', '/sharing.css', '/learning-ui.js', '/learning.css', '/icons.svg', '/bridge.webp'].includes(url.pathname) && request.method === 'GET') {
         const file = path.join(layout.appRoot, 'public', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
         const content = await fs.readFile(file);
         response.writeHead(200, { ...headers, 'content-type': url.pathname.endsWith('.svg') ? 'image/svg+xml' : url.pathname.endsWith('.webp') ? 'image/webp' : url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : url.pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8',
@@ -58,6 +59,12 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       if (await routeInsights({ request, response, url, body, insights, send, headers })) return;
       let match;
       if (request.method === 'GET' && url.pathname === '/api/status') return send(200, await manager.snapshot(url.searchParams.get('refresh') === '1'));
+      if (url.pathname === '/api/reply-control/busy/schedule' && ['GET','PUT'].includes(request.method))
+        return send(200, busySchedule(insights.store, null, manager.replyControl.busy.read(), request.method==='PUT'?body:undefined));
+      if (url.pathname === '/api/reply-control/busy') {
+        if (request.method === 'GET') return send(200, manager.replyControl.busy.read());
+        if (request.method === 'PUT') return send(200, manager.replyControl.busy.save(body));
+      }
       if (url.pathname === '/api/reply-control') {
         if (request.method === 'GET') return send(200, await manager.replyControl.snapshot());
         if (request.method === 'PUT') return send(200, await manager.replyControl.set(body.enabled, body.epoch));
@@ -98,8 +105,10 @@ export async function startServer({ port = 3190, demo = false, integrations, lay
       if (request.method === 'POST' && url.pathname === '/api/weixin') return send(200, await manager.weixin(body.method, body.payload || {}));
       if (request.method === 'GET' && url.pathname === '/api/wechat/sessions') return send(200, await manager.wechatCall('/api/sessions'));
       if (request.method === 'POST' && url.pathname === '/api/wechat/session') {
-        if (!/^[A-Za-z0-9_@.-]{1,160}$/.test(body.id) || !['listen', 'active-speak', 'mode', 'mask'].includes(body.action)) throw new Error('微信会话操作无效。');
-        return send(200, await manager.wechatCall(`/api/sessions/${encodeURIComponent(body.id)}/${body.action}`, 'POST', body.payload || {}));
+        if (typeof body.id !== 'string' || !/^[A-Za-z0-9_@.-]{1,160}$/.test(body.id) || ['.','..'].includes(body.id)
+          || !['listen', 'active-speak', 'mode', 'mask'].includes(body.action)) throw new Error('微信会话操作无效。');
+        // The desktop bridge matches the raw URL path, including @chatroom.
+        return send(200, await manager.wechatCall(`/api/sessions/${body.id}/${body.action}`, 'POST', body.payload || {}));
       }
       if (request.method === 'GET' && url.pathname === '/api/logs') return send(200, { text: await manager.logs(url.searchParams.get('id') || 'control') });
       if (request.method === 'POST' && url.pathname === '/api/tools') return send(200, await manager.openTool(body.id));

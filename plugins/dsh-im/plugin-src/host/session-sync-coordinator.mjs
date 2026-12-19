@@ -10,6 +10,7 @@ import {
   withDeliverySyncIcon,
 } from '../../src/channels/shared/delivery-sync-settings.mjs';
 import { getDeliverySyncSettingsStore } from '../../src/channels/shared/delivery-sync-settings-store.mjs';
+import { harnessRoot } from './harness-peer.mjs';
 import { deliverSessionSyncMirror } from '../../src/channels/shared/session-sync-registry.mjs';
 
 /**
@@ -363,7 +364,7 @@ export function isImOwnedInput(scope, event) {
 
 export function installSessionSyncCoordinator(ctx, deliveryService, {
   logger = console,
-  inputScope = ctx?.root ?? ctx,
+  inputScope = harnessRoot(ctx),
   loadSettings = null,
   imInputOwnership = isImOwnedInput,
   config = {},

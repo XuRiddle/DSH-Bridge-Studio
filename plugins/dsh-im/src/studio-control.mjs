@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 const apiWrappers = new WeakMap();
+
+// Capture the evaluated bundle, not a later file installed underneath it.
+// The controller can verify a live reload without trusting a process timestamp.
+export const studioBundle = createHash('sha256').update(fs.readFileSync(fileURLToPath(import.meta.url))).digest('hex');
 
 export function createStudioControl(moduleUrl, channel) {
   let directory = path.dirname(fileURLToPath(moduleUrl));

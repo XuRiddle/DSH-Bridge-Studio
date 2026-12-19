@@ -9,6 +9,7 @@ import { InsightStore } from '../../../packages/chat-insights/store.mjs';
 import { exampleChoices, updatePersona, personaView } from '../../../packages/chat-insights/persona.mjs';
 import control from '../../../packages/reply-control/core.cjs';
 import { dispatchShare } from '../../../packages/chat-insights/qq-sharing.cjs';
+import { busySchedule } from '../../../packages/chat-insights/busy-overrides.mjs';
 const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+k3ioAAAAASUVORK5CYII=';
 const HOUR=3600000;
 
@@ -109,6 +110,37 @@ test('a matching sticker is scoped to a fresh incoming message, with a cooldown 
   setTime(Date.now()+100);await service.tick();await service.tick();assert.equal(service.view(id).records.length,1);
   assert.equal(service.view(id).records[0].media,media);
   await act({action:'reaction',media,trigger:''});assert.equal(service.view(id).records[0].status,'expired');
+});
+test('zero-reply periods block trigger stickers both at detection and after queuing, without blocking a manual draft',async t=>{
+  const {act,service,id,gate,store,dispatch,setTime,push}=fixture(t);
+  const base=Date.parse('2026-12-14T06:59:57+08:00');
+  t.mock.timers.enable({apis:['Date'],now:base});
+  setTime(base-100);
+  const rules=windows=>busySchedule(store,null,control.defaultBusy,{
+    scope:'global',revision:busySchedule(store,null,control.defaultBusy).revision,windows});
+  const slot={label:'睡眠',days:[7],start:'23:00',end:'07:00',replyProbability:0,probability:0,minMinutes:0,maxMinutes:0};
+  rules([slot]);
+  const {id:media}=await act({action:'upload',kind:'sticker',content:png,label:'收到'});
+  await act({action:'reaction',media,confirm:true,trigger:'哈哈哈'});
+  gate.record('private:100002',{direction:'peer',text:'哈哈哈',id:'1'});
+  setTime(base+100);
+  await service.tick();
+  assert.equal(service.view(id).records.length,0);
+  t.mock.timers.tick(4000);
+  setTime(Date.now());
+  await service.tick();
+  assert.equal(service.view(id).records.length,0);
+  gate.record('private:100002',{direction:'peer',text:'哈哈哈',id:'2'});
+  await service.tick();
+  assert.equal(service.view(id).records[0].status,'queued');
+  rules([{...slot,end:'08:00'}]);
+  let sends=0;
+  const deliver=({mark})=>{mark();sends++;};
+  assert.equal(await dispatch(deliver),'blocked');
+  assert.equal(sends,0);
+  await push(await act({action:'write',text:'手动发送'}));
+  assert.equal(await dispatch(deliver),'submitted');
+  assert.equal(sends,1);
 });
 test('share upload, local preview and demo compose use authenticated isolated storage',async t=>{
   const app=await startServer({port:0,demo:true});t.after(()=>app.close());

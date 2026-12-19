@@ -1,11 +1,12 @@
 import { mountExports } from './exports-ui.js';
 import { mountPersona } from './persona-ui.js';
 import { mountInsights } from './insights-ui.js';
+import { mountSchedule, scheduleButton, slotSummary, leaveSchedule, scheduleDirty } from './busy-schedule.js';
 const main = document.getElementById('main');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 const clone = value => JSON.parse(JSON.stringify(value));
 const pageNames = { overview: '服务总览', 'qq-main': 'QQ 大号代聊', 'qq-small': 'QQ 小号助手', snowluma: 'SnowLuma', wechat: '微信个人号', weixin: '微信机器人', logs: '运行日志', tools: '聊天导出', insights: '双方互动分析', persona: '个人记忆' };
-const state = { page: 'overview', status: null, selected: new Set(), selectionLoaded: false, filter: 'all', document: null, draft: null, tab: 'common', roleDocument: null, pollingQr: null, view: 0 };
+const state = { page: 'overview', status: null, selected: new Set(), selectionLoaded: false, filter: 'all', document: null, draft: null, tab: 'common', roleDocument: null, view: 0 };
 try {
   const saved = JSON.parse(localStorage.getItem('bridge-selected') || 'null');
   if (Array.isArray(saved)) { state.selected = new Set(saved); state.selectionLoaded = true; }
@@ -31,8 +32,11 @@ async function viewApi(...args) {
   finally { if (view !== state.view) throw outdated; }
 }
 function toast(message, error = false) {
+  const region = document.getElementById('toast-region');
+  const previous = region.lastElementChild;
+  if (!error && previous?.textContent === message && !previous.classList.contains('error')) previous.remove();
   const item = document.createElement('div'); item.className = `toast${error ? ' error' : ''}`; item.textContent = message;
-  document.getElementById('toast-region').append(item); setTimeout(() => item.remove(), 4500);
+  region.append(item); setTimeout(() => item.remove(), 4500);
 }
 function ask(title, body, action, danger = false) {
   const dialog = document.getElementById('prompt');
@@ -102,6 +106,113 @@ function serviceRow(item, locked) {
     <div class="service-actions">${control}${issue && !oneBot ? '' : `<button class="button link" data-nav="${settings}" aria-label="${esc(name)} · ${id === 'dsh' ? '微信机器人插件' : manage}">${manage}${icon('ChevronRight')}</button>`}</div>
   </li>`;
 }
+function busySettingsHtml() {
+  return `<details class="panel" id="busy-settings">
+    <summary><strong>随机忙碌</strong><span class="caption">QQ 和微信个人号私聊 · 全局常规</span>
+      <span id="busy-current" class="badge"></span><span id="busy-draft" hidden>未保存</span>
+      <span class="busy-edit">调整${icon('ChevronRight')}</span></summary>
+    <div class="schedule-link">${scheduleButton('global')}<span id="global-schedule-current" class="caption" role="status"></span></div>
+    <form id="busy-form" aria-label="随机忙碌设置">
+      <p id="busy-invalid" class="notice warning" role="alert" hidden>忙碌配置无效，已按关闭处理。请核对参数后重新保存。</p>
+      <p class="caption">先按联系人、关系、全局的顺序匹配时段。没有命中时段时，再按相同顺序选择常规设置。
+        <button type="button" class="button small link" data-nav="persona" data-section="busy">按关系或联系人设置${icon('ChevronRight')}</button></p>
+      <p class="caption">每轮自动私聊按概率决定是否多等一会儿，触发后在设定范围内随机选取时长。同一会话的追发共用本次等待，不会发送忙碌提示。</p>
+      <div class="busy-fields">
+        <div class="field"><label for="busy-probability">触发概率（%）</label>
+          <input type="number" id="busy-probability" name="probability" inputmode="decimal" min="0" max="100" step="any" required aria-describedby="busy-percent-note">
+          <small id="busy-percent-note">0% 关闭，100% 每轮触发</small></div>
+        <div class="field"><label for="busy-min">最短等待（分钟）</label>
+          <input type="number" id="busy-min" name="minMinutes" inputmode="decimal" min="0" max="1440" step="any" required aria-describedby="busy-min-note">
+          <small id="busy-min-note">支持小数，0.5 分钟即 30 秒</small></div>
+        <div class="field"><label for="busy-max">最长等待（分钟）</label>
+          <input type="number" id="busy-max" name="maxMinutes" inputmode="decimal" min="0" max="1440" step="any" required aria-describedby="busy-max-note">
+          <small id="busy-max-note">上限 1440 分钟，与最短相同时固定等待</small></div>
+      </div>
+      <p id="busy-error" class="notice error" role="alert" hidden></p>
+      <div class="form-footer">
+        <p>常规设置从下一轮起生效。保存不会切换接管或启停服务，不影响群聊、手动发送或主动分享。</p>
+        <div class="button-row">
+          <button type="button" class="button" id="busy-reload">重新读取</button>
+          <button type="submit" class="button primary" disabled>保存忙碌设置</button>
+        </div>
+      </div>
+    </form>
+  </details>`;
+}
+const busyKeys = ['probability', 'minMinutes', 'maxMinutes'];
+function syncBusySettings() {
+  const form = document.getElementById('busy-form');
+  const value = state.status.replyControl.busy;
+  const current = document.getElementById('busy-current');
+  const active = value?.probability > 0 && value.maxMinutes > 0;
+  current.classList.toggle('running', active);
+  current.textContent = !value ? '读取失败' : value.invalid ? '配置无效' : value.probability === 0 ? '已关闭' :
+    `${value.probability}% · ${value.minMinutes === value.maxMinutes ? value.minMinutes : value.minMinutes + '–' + value.maxMinutes} 分钟`;
+  document.getElementById('busy-invalid').hidden = !value?.invalid;
+  const warning = document.getElementById('busy-error');
+  const changed = value && form.dataset.revision !== String(value.revision);
+  if (value && !state.dirty && (changed || form.dataset.dirty)) {
+    for (const key of busyKeys) form.elements[key].value = value[key];
+    form.elements.maxMinutes.setCustomValidity('');
+    form.dataset.revision = value.revision;
+    warning.hidden = true;
+  } else if (changed && state.dirty && !state.saving) {
+    warning.textContent = '其他窗口已更改忙碌设置。当前输入已保留，请重新读取后再修改。';
+    warning.hidden = false;
+  }
+  form.dataset.dirty = state.dirty ? 'yes' : '';
+  document.getElementById('busy-draft').hidden = !state.dirty;
+  for (const key of busyKeys) form.elements[key].disabled = !value || state.saving;
+  const save = form.querySelector('[type=submit]');
+  save.disabled = !value || (state.dirty ? changed : !value.invalid) || state.saving || state.offline;
+  save.textContent = state.saving ? '处理中…' : '保存忙碌设置';
+  document.getElementById('busy-reload').disabled = !!state.saving;
+}
+function bindBusySettings() {
+  const form = document.getElementById('busy-form');
+  const warning = document.getElementById('busy-error');
+  const refreshSchedule=mountSchedule(form.parentElement, {
+    api,esc,ask,toast,url:'/api/reply-control/busy/schedule',titles:{global:'全局私聊时段'},
+    onCurrent(current,message) {
+      const tag=document.getElementById('global-schedule-current');
+      tag.textContent=message || (current.window
+        ? `当前全局时段 · ${current.window.label} · ${slotSummary(current.window)}`
+        : '当前未命中全局时段，可添加上课、晚间或睡眠等安排。');
+    }
+  });
+  form.parentElement.addEventListener('toggle',()=>{if(form.parentElement.open)void refreshSchedule();});
+  form.addEventListener('input', () => {
+    const { minMinutes, maxMinutes } = form.elements;
+    maxMinutes.setCustomValidity(maxMinutes.valueAsNumber < minMinutes.valueAsNumber ? '最长等待不能短于最短等待。' : '');
+    state.dirty = busyKeys.some(key => form.elements[key].valueAsNumber !== state.status.replyControl.busy[key]);
+    warning.hidden = true;
+    syncBusySettings();
+  });
+  async function transfer(save) {
+    if (state.saving) return;
+    if (!save && state.dirty && !await ask('重新读取忙碌设置？', '将丢弃本次未保存的修改。', '重新读取', true)) return;
+    const body = { revision: Number(form.dataset.revision) };
+    for (const key of busyKeys) body[key] = form.elements[key].valueAsNumber;
+    state.saving = true;
+    warning.hidden = true;
+    syncBusySettings();
+    try {
+      const next = await api('/api/reply-control/busy', save ? { method: 'PUT', body } : {});
+      state.status.replyControl.busy = next;
+      state.dirty = false;
+      delete form.dataset.revision;
+      toast(save ? '忙碌设置已保存，下一轮起生效' : '已重新读取忙碌设置');
+    } catch (error) {
+      warning.textContent = error.message;
+      warning.hidden = false;
+    } finally {
+      state.saving = false;
+      syncBusySettings();
+    }
+  }
+  form.addEventListener('submit', event => { event.preventDefault(); void transfer(true); });
+  document.getElementById('busy-reload').addEventListener('click', () => void transfer(false));
+}
 function overview() {
   if (!state.status) return;
   const focus = main.contains(document.activeElement) ? document.activeElement : null;
@@ -110,15 +221,15 @@ function overview() {
   const stops = chosen.filter(active).length, starts = chosen.length - stops;
   const locked = busy();
   const stats = [['all','全部服务'], ['running','运行中'], ['stopped','未启动'], ['attention','待处理']];
-  const html = `<section class="summary">
+  const summary = `<section class="summary">
     <h1>服务总览</h1>
     <div class="metrics" role="group" aria-label="按服务状态筛选">${stats.map(([id,label]) => {
       const count = state.status.services.filter(item => id === 'all' || category(item) === id).length;
       return `<button class="metric ${id}" data-filter="${id}" aria-label="${label} ${count}" aria-pressed="${state.filter === id}"><strong>${count}</strong><span>${label}</span></button>`;
     }).join('')}</div>
     <img src="/bridge.webp" alt="" width="860" height="424">
-  </section>
-  ${jobsHtml()}
+  </section>`;
+  const html = `${jobsHtml()}
   <section class="panel services">
     <div class="service-toolbar">
       <h2>桥接服务</h2>
@@ -143,10 +254,17 @@ function overview() {
       ${[['tools','FolderOutput','聊天导出'],['insights','ChartNoAxesCombined','互动分析'],['weixin','Bot','微信机器人']].map(([id,glyph,title]) => `<button data-nav="${id}">${icon(glyph)}${title}</button>`).join('')}
     </div></section>
   </div>`;
-  // Keep focus, selection and open browser controls intact during status polling.
-  if (state.overviewHtml === html && main.querySelector('.summary')) return;
-  main.innerHTML = html;
-  state.overviewHtml = html;
+  // Service polling and filtering must not remount the editable delay settings.
+  if (!main.querySelector('#busy-settings')) {
+    main.innerHTML = '<div id="overview-summary"></div>' + busySettingsHtml() + '<div id="overview-services"></div>';
+    bindBusySettings();
+    state.overviewHtml = null;
+  }
+  syncBusySettings();
+  if (state.overviewHtml === summary + html) return;
+  main.querySelector('#overview-summary').innerHTML = summary;
+  main.querySelector('#overview-services').innerHTML = html;
+  state.overviewHtml = summary + html;
   main.querySelector('#select-all').indeterminate = chosen.length > 0 && chosen.length !== available.length;
   if (focusKey) main.querySelector(`[aria-label="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 }
@@ -170,6 +288,8 @@ async function refresh(force = false) {
     const next = await api('/api/status' + (force ? '?refresh=1' : ''), { signal: AbortSignal.timeout(25000) });
     // A cached snapshot can predate the last successful handoff or job submission.
     if (previous?.replyControl?.epoch > next.replyControl.epoch) next.replyControl = previous.replyControl;
+    if (!next.replyControl.busy?.invalid && previous?.replyControl?.busy?.revision > next.replyControl.busy?.revision)
+      next.replyControl.busy = previous.replyControl.busy;
     if (state.pendingJob && !next.jobs.some(job => job.id === state.pendingJob.id)) {
       next.jobs.push(state.pendingJob);
     }
@@ -296,15 +416,17 @@ async function snowPage(loading = true) {
   }
   main.innerHTML = heading('SnowLuma', service('snowluma')?.detail || 'QQ 客户端接入与 OneBot 网关', `<span data-service-status>${service('snowluma') ? badge(service('snowluma')) : ''}${nativeLink(state.status?.snowUrl, '原生控制台')}</span>`) + tabs([['common', '运行参数'], ['main', '大号 OneBot'], ['small', '小号 OneBot'], ['login', '管理登录'], ['processes', 'QQ 接入']]) + `<section class="panel">${body}${state.document && !['login', 'processes'].includes(state.tab) ? `<div class="path-box">配置位置：${esc(state.document.file)}</div>` : ''}</section>`;
 }
+let closeWeixin;
 async function weixinPage() {
-  main.innerHTML = heading('微信机器人入口', '在手机微信中向自己的 DSH 发指令，独立于个人号代聊。', nativeLink(state.status?.dshUrl, '打开 DSH')) + '<div class="loading-panel"><span class="spinner"></span>读取微信插件状态</div>';
-  let snapshot;
-  try { snapshot = await viewApi('/api/weixin', { method: 'POST', body: { method: 'connection.status', payload: {} } }); }
-  catch (error) { if (error === outdated) throw error; main.innerHTML = heading('微信机器人入口', '由已安装的 dsh-im 插件提供扫码与会话管理。', nativeLink(state.status?.dshUrl, '打开 DSH')) + `<section class="panel"><h2>暂未连接微信插件</h2><div class="notice warning">${esc(error.message)}</div><p class="subtitle">插件安装后需重启 DSH 才能加载；请等当前任务结束后再重启。</p><div class="error-actions"><button class="button" data-action="reload-page">重新检查</button></div></section>`; return; }
-  const bots = snapshot.bots || [];
-  main.innerHTML = heading('微信机器人入口', '扫码、重连与常用参数直接在这里管理。', `<button class="button primary" data-action="qr-start">扫码接入微信</button>`)
-    + `<section class="panel"><div class="panel-header"><h2>连接状态</h2><span class="badge ${bots.some(bot => bot.connected) ? 'running' : ''}">${bots.filter(bot => bot.connected).length} / ${bots.length} 在线</span></div><p class="subtitle">微信机器人随 DSH 启动。首次扫码仍需你在手机上确认。</p><div id="qr-container"></div></section>`
-    + `<div class="bot-grid">${bots.map(bot => `<section class="panel"><div class="bot-title"><span class="service-logo weixin">${icon('Bot')}</span><h3>${esc(bot.alias || bot.accountLabel || bot.name || '我的微信机器人')}</h3><span class="badge ${bot.connected ? 'running' : ''}">${bot.connected ? '在线' : '未连接'}</span></div><form class="bot-settings" data-bot-id="${esc(bot.botId)}"><div class="editor-grid"><div class="field"><label>修改别名</label><input aria-label="修改别名" name="alias" placeholder="留空保持现有值"></div><div class="field"><label>Agent Preset</label><input aria-label="Agent Preset" name="agentPreset" placeholder="例如 standard；留空保持"></div><div class="field wide"><label>工作目录</label><input aria-label="工作目录" name="workspace" placeholder="绝对路径，留空保持"></div><div class="field"><label>模型提供方</label><input aria-label="模型提供方" name="provider" placeholder="例如 deepseek-official"></div><div class="field"><label>模型</label><input aria-label="模型" name="model" placeholder="与提供方一起填写"></div><div class="field"><label>思考强度</label><select aria-label="思考强度" name="reasoningEffort"><option value="">不修改</option><option>low</option><option>medium</option><option>high</option><option>max</option></select></div><div class="field"><label>忙时消息处理</label><select aria-label="忙时消息处理" name="busyMessageMode"><option value="">不修改</option><option value="queue">排队</option><option value="steer">插话</option></select></div></div><div class="form-footer"><button class="button small" type="button" data-action="bot-reconnect" data-bot-id="${esc(bot.botId)}">重新连接</button><button class="button primary" type="submit">保存机器人设置</button></div></form></section>`).join('') || '<div class="panel empty"><h3>把 DSH 放进微信</h3>点击“扫码接入微信”，用手机微信确认绑定。</div>'}</div>`;
+  main.innerHTML = heading('微信机器人入口', '通过 dsh-im 管理微信机器人。个人号代聊在“微信个人号”中单独设置。', nativeLink(state.status?.dshUrl, '打开 DSH')) + '<div id="weixin-panel"><div class="loading-panel">读取微信插件状态</div></div>';
+  const root = document.getElementById('weixin-panel');
+  const { mountWeixin } = await import('./weixin-ui.js').catch(() => {
+    throw new Error('无法加载微信机器人管理模块，请重启 Bridge Studio 控制台并刷新网页。');
+  });
+  if (!root.isConnected) return;
+  closeWeixin = mountWeixin(root, {
+    api, toast, esc, icon, setDirty: value => { state.dirty = value; }, setSaving: value => { state.saving = value; },
+  });
 }
 async function logsPage() {
   const id = state.logId || 'control';
@@ -380,7 +502,7 @@ function renderHandoff() {
   const title = pending ? (value.enabled ? '正在恢复接管' : '正在确认暂停') : value.enabled ? 'DSH 接管' : '本人接管';
   const warning = value.unprotected?.length ? '部分进程尚未加载接管保护，请重启对应桥接。' :
     pending ? '通道正在处理旧任务，请等待接管状态确认。' :
-    state.status.weixinNeedsReload ? '微信机器人需要重启 DSH 才能加载接管保护，当前接入操作已锁定。' : '';
+    state.status.weixinNeedsReload ? '未能核对微信机器人接管保护。请检查 DSH 中本地 IM 插件的加载状态，当前接入操作已锁定。' : '';
   document.getElementById('handoff-title').title = `${coverage} 个通道已接入保护`;
   state.handoffInfo = `${title}，${coverage} 个通道已接入保护。\n\n关闭自动回复后，已连接的通道继续监听并保留上下文。恢复后 DSH 会根据新上下文重新判断是否回复。已提交到平台的消息无法撤回。`;
   document.getElementById('handoff-bar').classList.toggle('enabled', value.enabled);
@@ -394,7 +516,11 @@ function renderHandoff() {
 async function renderPage(loading = true) {
   const view = ++state.view;
   try {
-    if (state.page === 'overview') return overview();
+    if (state.page === 'overview') {
+      overview();
+      if (state.tab === 'busy') document.getElementById('busy-settings').open = true;
+      return;
+    }
     if (state.page.startsWith('qq-')) return await qqPage(state.page, loading);
     if (state.page === 'wechat') return await wechatPage(loading);
     if (state.page === 'snowluma') return await snowPage(loading);
@@ -402,10 +528,10 @@ async function renderPage(loading = true) {
     if (state.page === 'logs') return await logsPage();
     if (state.page === 'tools') return toolsPage();
     if (state.page === 'persona') {
-      main.innerHTML = heading('个人记忆', '按联系人整理表达习惯、口头禅、话题与长期记忆。',
+      main.innerHTML = heading('个人记忆', '按关系和联系人整理资料，在“预览与启用”选择回复用的 Prompt 和知识库。',
         `<button class="button" data-nav="insights" data-section="import">${icon('FolderOutput')}导入聊天</button>`) + '<div id="persona-workbench"></div>';
       return await mountPersona(main.querySelector('#persona-workbench'), { api, toast, esc, ask, icon,
-        datasetId:state.tab === 'common' ? '' : state.tab, setDirty:value=>{state.dirty=value;} });
+        datasetId:['common','busy'].includes(state.tab) ? '' : state.tab, openBusy:state.tab === 'busy', setDirty:value=>{state.dirty=value;} });
     }
     if (state.page === 'insights') {
       main.innerHTML = heading('双方互动分析', '查看联系节奏、话题和回应，按需回看原文。') + '<div id="insights-workbench"></div>';
@@ -426,6 +552,7 @@ function menu(open) {
   if (mobile.matches && open) document.querySelector('.nav-item.active').focus();
 }
 async function allowDiscard() {
+  if (!await leaveSchedule()) return false;
   if (state.saving) { toast('正在保存，请稍候。'); return false; }
   if (!state.dirty) return true;
   if (!await ask('有未保存的修改', '继续操作会丢弃当前页尚未保存的内容。', '放弃修改', true)) return false;
@@ -438,7 +565,7 @@ async function navigate(page, section = 'common', push = true) {
     if (!push) history.replaceState(null, '', '#' + state.page);
     return;
   }
-  if (state.pollingQr) { clearTimeout(state.pollingQr); state.pollingQr = null; }
+  closeWeixin?.(); closeWeixin = null;
   state.page = page; state.tab = section; state.document = null; state.draft = null; state.roleDocument = null;
   if (push && location.hash !== '#' + page) history.pushState(null, '', '#' + page);
   document.title = pageNames[page] + ' · Bridge Studio';
@@ -500,19 +627,9 @@ async function perform(action, ids) {
   if (action === 'start' && state.status.replyControl.enabled && !await ask('自动回复已开启', `将启动${names}。通道就绪后 DSH 可能向已配置的联系人回复。`, '确认启动')) return;
   await submitOperation('/api/services', { action, ids });
 }
-async function showQr(snapshot) {
-  const container = document.getElementById('qr-container'); if (!container) return;
-  state.qrAttempt = snapshot.attemptId;
-  const qr = snapshot.qrDataUrl || snapshot.qrcodeDataUrl || snapshot.qrCodeDataUrl || snapshot.qrcode;
-  container.innerHTML = `<div class="qr-panel">${typeof qr === 'string' && /^data:image\/png;base64,/.test(qr) ? `<img src="${qr}" alt="微信绑定二维码">` : '<div class="qr-placeholder">' + (snapshot.demo ? '离线演示不生成真实二维码' : '等待二维码或手机确认') + '</div>'}<div><h3>${esc(({ pending: '请用手机微信扫码', scanned: '已扫码，等待手机确认', needs_verification: '请输入配对验证码', connected: '绑定成功', expired: '二维码已过期', failed: '绑定未完成' })[snapshot.state] || snapshot.state || '正在获取二维码')}</h3>${snapshot.state === 'needs_verification' ? '<div class="field"><label for="qr-code">手机显示的配对代码</label><input id="qr-code" inputmode="numeric" maxlength="8"></div><button class="button primary" data-action="qr-verify">提交配对代码</button>' : ''}<p class="subtitle">二维码由微信通道签发，扫描后请核对手机上的授权提示。</p><button class="button link" data-action="qr-cancel">取消本次绑定</button></div></div>`;
-  if (['pending', 'starting', 'scanned', 'needs_verification', 'connecting'].includes(snapshot.state) && !snapshot.demo) state.pollingQr = setTimeout(async () => {
-    try { if (state.page !== 'weixin') return; const next = await api('/api/weixin', { method: 'POST', body: { method: 'provision.poll', payload: { attemptId: snapshot.attemptId } } }); await showQr(next); if (next.state === 'connected') { toast('微信已绑定'); await weixinPage(); } }
-    catch (error) { toast(error.message, true); }
-  }, 1800);
-}
 document.addEventListener('input', event => {
   if (event.target.id === 'log-find') { state.logFind = event.target.value; filterLogs(); return; }
-  if (event.target.matches('[data-field],#raw-config,#v2-config,#role-content,.bot-settings input,.bot-settings select')) {
+  if (event.target.matches('[data-field],#raw-config,#v2-config,#role-content')) {
     state.dirty = true; state.edit = (state.edit || 0) + 1;
     const output = document.getElementById('save-result');
     if (output) output.textContent = '有未保存的修改';
@@ -539,7 +656,7 @@ document.addEventListener('click', async event => {
     if (target.dataset.nav) {
       event.preventDefault();
       if (mobile.matches) menu(false);
-      const section = target.dataset.nav === 'persona' ? main.querySelector('#insight-dataset')?.value || 'common' : target.dataset.section;
+      const section = target.dataset.nav === 'persona' ? target.dataset.section || main.querySelector('#insight-dataset')?.value || 'common' : target.dataset.section;
       return await navigate(target.dataset.nav, section);
     }
     if (target.dataset.filter) {
@@ -615,28 +732,12 @@ document.addEventListener('click', async event => {
       } finally { target.disabled = false; }
       return;
     }
-    if (action === 'qr-start') return await showQr(await api('/api/weixin', { method: 'POST', body: { method: 'provision.begin', payload: { locale: 'zh-CN' } } }));
-    if (action === 'qr-verify') return await showQr(await api('/api/weixin', { method: 'POST', body: { method: 'provision.verify', payload: { attemptId: state.qrAttempt, verifyCode: document.getElementById('qr-code').value } } }));
-    if (action === 'qr-cancel') { if (state.pollingQr) clearTimeout(state.pollingQr); await api('/api/weixin', { method: 'POST', body: { method: 'provision.cancel', payload: { attemptId: state.qrAttempt } } }); document.getElementById('qr-container').innerHTML = ''; return toast('已取消扫码绑定'); }
-    if (action === 'bot-reconnect') { if (!await allowDiscard()) return; await api('/api/weixin', { method: 'POST', body: { method: 'bot.reconnect', payload: { botId: target.dataset.botId } } }); if (target.isConnected) await renderPage(); return; }
   } catch (error) { if (error !== outdated) toast(error.message, true); }
 });
 document.addEventListener('submit', async event => {
   if (event.target.id === 'snow-login') {
     event.preventDefault(); const data = new FormData(event.target), button = event.target.querySelector('button'); button.disabled = true;
     try { await api('/api/snowluma/login', { method: 'POST', body: { password: data.get('password'), ...(data.get('totp') ? { totp: data.get('totp') } : {}) } }); event.target.reset(); toast('SnowLuma 管理接口已连接'); await refresh(true); }
-    catch (error) { toast(error.message, true); } finally { button.disabled = false; }
-  } else if (event.target.classList.contains('bot-settings')) {
-    event.preventDefault(); const data = new FormData(event.target), botId = event.target.dataset.botId, operations = [], button = event.target.querySelector('button[type=submit]');
-    if (Boolean(data.get('provider').trim()) !== Boolean(data.get('model').trim())) return toast('请同时填写模型提供方和模型名称。', true);
-    if (data.get('alias').trim()) operations.push(['bot.alias.set', { botId, alias: data.get('alias').trim() }]);
-    if (data.get('workspace').trim()) operations.push(['bot.workspace.set', { botId, workspace: data.get('workspace').trim() }]);
-    if (data.get('agentPreset').trim()) operations.push(['bot.preset.set', { botId, agentPreset: data.get('agentPreset').trim() }]);
-    if (data.get('provider').trim() && data.get('model').trim()) operations.push(['bot.model.set', { botId, model: { provider: data.get('provider').trim(), model: data.get('model').trim(), ...(data.get('reasoningEffort') ? { reasoningEffort: data.get('reasoningEffort') } : {}) } }]);
-    if (data.get('busyMessageMode')) operations.push(['bot.message-mode.set', { botId, busyMessageMode: data.get('busyMessageMode') }]);
-    if (!operations.length) return toast('填写需要修改的字段后保存。', true);
-    button.disabled = true;
-    try { for (const [method, payload] of operations) await api('/api/weixin', { method: 'POST', body: { method, payload } }); toast('微信机器人参数已保存'); if (button.isConnected) { state.dirty = false; await renderPage(); } }
     catch (error) { toast(error.message, true); } finally { button.disabled = false; }
   }
 });
@@ -659,7 +760,7 @@ document.addEventListener('keydown', event => {
     tabs[index].focus(); tabs[index].click();
   }
 });
-window.addEventListener('beforeunload', event => { if (state.dirty) { event.preventDefault(); event.returnValue = true; } });
+window.addEventListener('beforeunload', event => { if (state.dirty || scheduleDirty()) { event.preventDefault(); event.returnValue = true; } });
 window.addEventListener('hashchange', () => navigate(location.hash.slice(1), 'common', false));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
 void navigate(location.hash.slice(1), 'common', false);

@@ -5,6 +5,26 @@ import { harnessConnection } from '../plugin-src/host/harness-connection.mjs';
 import { modernHarnessApi } from '../plugin-src/host/modern-harness-api.mjs';
 import { createHarnessCommandExecutor } from '../plugin-src/host/harness-command-executor.mjs';
 import { runClearCommand } from '../src/channels/shared/clear-command.mjs';
+import { installSessionSyncCoordinator } from '../plugin-src/host/session-sync-coordinator.mjs';
+
+test('strict Cordis child contexts share a Host without looking up an uninjected root service', async () => {
+  const f = fixture();
+  const child = root => new Proxy({ ...f.ctx, [Symbol.for('cordis.root')]: root }, {
+    get(target, key, receiver) {
+      if (key === 'root') throw new Error('cannot get property "root" without inject');
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const first = child(f.ctx.root);
+  const a = harnessConnection(first), b = harnessConnection(child(f.ctx.root));
+  assert.equal(a.interactionScope, f.ctx.root);
+  assert.equal(a.apiProxy, b.apiProxy);
+  assert.equal(f.created.length, 1);
+  assert.notEqual(a.apiProxy, harnessConnection(child({})).apiProxy);
+  const sync = installSessionSyncCoordinator(first, { deliverSessionText: assert.fail });
+  sync.close();
+  await f.dispose();
+});
 
 const clients = [
   ['weixin', 'HarnessClient'], ['qq', 'QqHarnessClient'], ['feishu', 'HarnessClient'],
@@ -36,7 +56,7 @@ function fixture() {
         accept(request);
         switch (`${request.namespace}/${request.method}`) {
           case 'session/create': return { sessionId: 'session' };
-          case 'session/modelCatalog': return { groups: [], failures: [] };
+          case 'models/catalog': return { groups: [], failures: [] };
           case 'commands/execute': return { result: { kind: 'success' } };
           default: throw new Error(`Unexpected endpoint ${request.namespace}/${request.method}`);
         }

@@ -12,9 +12,10 @@ function renderProfile(snapshot, query='') {
     if (/^[a-z0-9]/.test(word)) terms.add(word);
     else for (let i=1;i<word.length;i++) terms.add(word.slice(i-1,i+1));
   }
-  const ranked = snapshot.memories.map(text => {
+  const ranked = snapshot.memories.map((text,index) => {
     const lower = text.toLowerCase();
-    return {text, score:[...terms].filter(term=>lower.includes(term)).length};
+    const label=snapshot.memoryLabels?.[index];
+    return {text:label?'【'+label+'】'+text:text, score:[...terms].filter(term=>lower.includes(term)).length};
   }).sort((a,b)=>b.score-a.score);
   const selected = ranked.filter(row=>row.score).slice(0,5);
   if (!terms.size) selected.push(...ranked.slice(0,3));

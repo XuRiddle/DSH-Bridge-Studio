@@ -46,10 +46,40 @@ export function timestamp(value) {
   return Date.parse(/(?:Z|[+-]\d\d:\d\d)$/i.test(s) ? s : s + '+08:00');
 }
 function scalarId(value) { return typeof value === 'string' || Number.isSafeInteger(value) ? String(value) : ''; }
-function textContent(row) {
-  if (typeof row.content === 'string') return row.content;
-  const elements = row.content?.elements || row.elements || [];
-  return elements.filter(e => e?.type === 'text').map(e => e.text?.content ?? e.content ?? e.text ?? '').filter(x => typeof x === 'string').join('');
+const qqMedia = new Map([['image','image'],['face','emoji'],['emoji','emoji'],['sticker','emoji'],
+  ['audio','audio'],['voice','audio'],['video','video'],['file','file']]);
+const qqPlaceholder = new Map([['[图片]','image'],['[表情]','emoji'],['[表情包]','emoji'],
+  ['[语音]','audio'],['[视频]','video'],['[文件]','file']]);
+function qqContent(row, type) {
+  if (!['text','mixed','reply'].includes(type)) return {type,text:''};
+  const elements = row.content?.elements ?? row.elements ?? [];
+  if (!Array.isArray(elements)) throw new Error('QQ 消息的 elements 字段格式无效，请检查原始导出。');
+  // QCE may label an image or a face as "text". The flattened text can
+  // include media placeholders and quoted messages, unlike the sender's
+  // top-level text elements. Never use HTML or descend into reply data.
+  const other = new Set();
+  let text = '';
+  for (const element of elements) {
+    if (element?.type !== 'text') { other.add(element?.type); continue; }
+    const part = element.data?.text ?? element.text?.content ?? element.content ?? element.text;
+    if (typeof part === 'string') text += part;
+  }
+  if (type === 'reply' || other.has('reply') || other.has('quote') || row.content?.reply)
+    return {type:'reply',text};
+  if (other.size) {
+    if (text.trim()) return {type:'mixed',text};
+    const media = other.size === 1 && qqMedia.get(other.values().next().value);
+    return {type:media || 'other',text:''};
+  }
+  if (!text) {
+    const plain = typeof row.content === 'string' ? row.content : row.content?.text;
+    if (typeof plain === 'string' && (type === 'text' || typeof row.content === 'string')) {
+      const media = qqPlaceholder.get(plain.trim());
+      if (media) return {type:media,text:''};
+      text = plain;
+    }
+  }
+  return {type:type === 'mixed' && !text ? 'other' : type,text};
 }
 const wxTypes = { 1: 'text', 3: 'image', 34: 'audio', 43: 'video', 47: 'emoji', 49: 'card', 50: 'call', 10000: 'system', 10002: 'system' };
 const clTypes = { 0: 'text', 1: 'image', 2: 'audio', 3: 'video', 4: 'file', 5: 'emoji', 7: 'card', 23: 'call', 25: 'reply', 26: 'forward', 80: 'system', 81: 'system' };
@@ -71,9 +101,7 @@ function normalize(row, format, header, file, index, options) {
     ts = timestamp(row.timestamp); rawId = scalarId(row.platformMessageId); system = type === 'system';
   } else {
     actorId = scalarId(sender.uid ?? sender.uin ?? row.senderId); type = String(row.type || 'other').toLowerCase();
-    text = ['text', 'reply', 'mixed'].includes(type) ? textContent(row) : '';
-    const els = row.content?.elements || [];
-    if (type === 'mixed' && !text) type = els.some(e => e.type === 'image') ? 'image' : 'other';
+    ({type,text}=qqContent(row,type));
     ts = timestamp(row.timestamp ?? row.time); rawId = scalarId(row.id ?? row.messageId); system = Boolean(row.system) || type === 'system';
   }
   const selfId = options.selfId || header.selfId, peerId = options.peerId || header.peerId;
@@ -153,14 +181,27 @@ export async function loadExport(input, roots, options = {}, progress = () => {}
       const relative = String(part.relativePath || '').replaceAll('\\','/');
       if (!relative || relative.startsWith('/') || relative.split('/').includes('..') || /^[A-Za-z]:/.test(relative)) throw new Error('清单的分片路径越界。');
       let n = 0, chunkHash, label;
+      const acceptLine = line => {
+        if (!line.trim()) return;
+        let row;
+        try { row=json(line); }
+        catch { throw new Error(`分片 ${sources.length} 第 ${n+1} 条记录的 JSON 无效，请检查原始导出。`); }
+        accept(row,label,++n);
+      };
       if (archive) {
         const name = path.posix.join(path.posix.dirname(entry),relative), data = archive.get(name);
         if (!data) throw new Error('ZIP 缺少清单指定的分片。'); label = file + '!/' + name; chunkHash = hash(data);
-        for (const line of data.toString('utf8').replace(/^\uFEFF/,'').split(/\r?\n/)) { if (line.trim()) accept(json(line),label,++n); }
+        for (const line of data.toString('utf8').replace(/^\uFEFF/,'').split(/\r?\n/)) acceptLine(line);
       } else {
         const child = await within(path.join(path.dirname(file),relative), [path.dirname(file)]), h = crypto.createHash('sha256'); label = child;
-        const stream = fs.createReadStream(child); stream.on('data', b => h.update(b)); const before = await fsp.stat(child);
-        for await (const line of readline.createInterface({ input: stream, crlfDelay: Infinity })) if (line.trim()) accept(json(line),label,++n);
+        // A data listener starts flowing immediately. Attach readline before
+        // yielding control, or a fast disk can drop the beginning of a chunk.
+        const before=await fsp.stat(child);
+        const stream=fs.createReadStream(child);
+        stream.on('data', b=>h.update(b));
+        try {
+          for await (const line of readline.createInterface({input:stream,crlfDelay:Infinity})) acceptLine(line);
+        } finally { stream.destroy(); }
         const after = await fsp.stat(child); if (before.size !== after.size || before.mtimeMs !== after.mtimeMs) throw new Error('分片仍在写入，请等待导出完成。'); chunkHash = h.digest('hex');
       }
       if (Number.isInteger(part.count) && n !== part.count) throw new Error('分片消息数与清单不一致，拒绝导入不完整记录。');
@@ -173,6 +214,11 @@ export async function loadExport(input, roots, options = {}, progress = () => {}
   }
   const total = doc.statistics?.totalMessages ?? doc.message_count;
   if (Number.isInteger(total) && total !== rawCount) throw new Error('消息总数与导出清单不一致，请检查文件是否完整。');
+  if (format === 'qq') {
+    const ordinary = rows.filter(row => row.type === 'text' && !row.system && !row.recalled);
+    if (ordinary.length && !ordinary.some(row => row.text.trim()))
+      throw new Error('QQ 导出中的普通文本正文全部为空，请检查 QCE 原始 JSON 的文字字段或重新导出。');
+  }
   const check = await fsp.stat(file); if (check.size !== bytes.length) throw new Error('导出文件仍在写入。');
   const participants = new Map();
   for (const row of rows) if (row.actorId && !row.system) participants.set(row.actorId,(participants.get(row.actorId)||0)+1);

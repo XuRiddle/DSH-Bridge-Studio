@@ -1660,7 +1660,10 @@ function pruneMemoryEntries() {
 async function main() {
   const cfg = loadConfig();
   const studioGate = cfg.studioRoot ? createRequire(import.meta.url)(path.join(cfg.studioRoot, 'packages/reply-control/core.cjs')).createGate(cfg.studioRoot, `qq-${cfg.instanceId || 'main'}`) : null;
-  const studioFetch = (url, options) => studioGate ? studioGate.send(signal => fetch(url, { ...options, signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal }), options.signal) : fetch(url, options);
+  const studioFetch = (url, options, check) => studioGate ? studioGate.send(signal => {
+    check?.();
+    return fetch(url, { ...options, signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal });
+  }, options.signal) : fetch(url, options);
   const studioPrompt = async (payload) => {
     const { sessionId } = payload;
     if (!studioGate) return api.sessions.prompt(payload);
@@ -2091,7 +2094,7 @@ async function main() {
           },
           body: JSON.stringify(params),
           signal: AbortSignal.timeout(60000)
-        });
+        }, assertSendAllowed);
         const body = await res.json().catch(() => ({}));
         if (!res.ok || body.status !== 'ok' || body.retcode !== 0) {
           const hint = res.status === 426 ? '（HTTP 426：snowluma.httpUrl 可能指向了 WebSocket 端口）' : '';
@@ -2283,7 +2286,7 @@ async function main() {
           },
           body: JSON.stringify(params),
           signal: AbortSignal.timeout(15000)
-        });
+        }, assertSendAllowed);
         const body = await res.json().catch(() => ({}));
         if (!res.ok || body.status !== 'ok' || body.retcode !== 0) {
           const hint = res.status === 426 ? '（HTTP 426：snowluma.httpUrl 可能指向了 WebSocket 端口，请检查 config.json 的 snowluma.httpUrl 是否为 OneBot HTTP API 地址）' : '';
@@ -2339,7 +2342,7 @@ async function main() {
 
   // 收藏聊天里的一张表情（add_custom_face），并按 AI 看到的含义写简短备注（modify_custom_face）。
   async function collectStickerV2(key, messageRef, remark) {
-    const assertSendAllowed = captureSendGuard(key);
+    const assertSendAllowed = captureSendGuard(key, false);
     const st = getSocialV2State(key);
     const found = (st.recentMessages || []).find((m) => m && (String(m.seq) === String(messageRef) || (m.messageId && String(m.messageId) === String(messageRef))));
     if (!found) throw new Error('找不到这条消息，请确认 messageId/seq 有效且属于当前会话');
@@ -2730,21 +2733,28 @@ async function main() {
     // 默认只允许把 launch token 交给回环地址；远程 DSH 需要显式 opt-in（见 dsh-client.ensureAuth）。
     allowRemote: cfg.dsh.allowRemote === true
   });
-  // DSH 的模型目录 RPC：0.1.5 是 `session/modelCatalog`。**不能走基类门面**
-  // `api.sessions.modelCatalog` —— 桥接钉住的 `@deepseek-ai/dsh-host-apiproxy@0.1.1-rc.2`
-  // 的 sessions 门面里根本没有这个方法（只有 `models` → 已下线的 `session/models`），
-  // 调用会抛 “api.sessions.modelCatalog is not a function”，让思考强度档位静默退回内置清单。
-  // 这里直接用桥接自己覆写的 callUnary（它本来就是为「不依赖旧版客户端域方法」而存在的），
-  // 并保留一次 `session/models` 回落以兼容更老的 DSH。
+  // DSH 0.3 使用 models/catalog。旧版 SDK 的 sessions 门面没有该方法，
+  // 直接走 NodeApiClient.callUnary，并且只在明确缺少端点时尝试旧路径。
   const modelCatalogErrorLogged = new Set();
+  function catalogEndpointMissing(error, endpoint) {
+    if (!error || (error.details?.endpoint && error.details.endpoint !== endpoint)) return false;
+    if (['gateway/endpoint-not-found', 'gateway/method-not-found', 'gateway/method-unavailable'].includes(error.code)) return true;
+    // invocation-unavailable 也可能是当前调用方没有权限，不能只看错误码。
+    return (error.code === 'gateway/not-found' && /unknown endpoint|endpoint not found/i.test(error.message)) ||
+      (error.code === 'gateway/invocation-unavailable' && /no active Remote method exports this endpoint/i.test(error.message));
+  }
   async function fetchModelCatalog() {
-    try {
-      return await api.callUnary('session.modelCatalog', {});
-    } catch (error) {
-      const message = String(error?.message ?? error);
-      if (!/not.?found|unknown|unsupported|404|invalid server-response/i.test(message)) throw error;
-      return api.callUnary('session.models', {});
+    const signal = AbortSignal.timeout(3000);
+    for (const endpoint of ['models/catalog', 'session/modelCatalog']) {
+      try {
+        const response = await api.callUnary(endpoint, {}, signal);
+        if (response.result?.ok !== false || !catalogEndpointMissing(response.result.error, endpoint)) return response;
+      } catch (error) {
+        // SDK postJson 对 HTTP 404 直接抛错，HTTP 200 下的 RPC 错误由上面的信封处理。
+        if (error?.message !== `transport failure for /api/${endpoint}: HTTP 404`) throw error;
+      }
     }
+    return api.callUnary('session/models', {}, signal);
   }
   const collectors = new Map(); // sessionId -> turn collector
   // collector 的防卡死租约。为什么必须有：`pendingWakeKeys` 有 30 分钟租约兜底，
@@ -2974,6 +2984,7 @@ async function main() {
   let dshPresetIds = [];        // 当前 DSH 可用的 preset id 列表（agentPresets/list）
   let dshDefaultPreset = '';    // DSH settings `agent-presets.default`，取不到时用列表里的 isDefault
   const queued = new Map(); // key -> { promptText }[]
+  const studioBusyChats = new Map(); // private key -> one timer and a bounded batch of incoming messages
   const queuedHintAt = new Map(); // key -> timestamp（冷却提示）
   const QUEUE_MAX = 50;
   const QUEUE_HINT_COOLDOWN_MS = 30_000;
@@ -3137,6 +3148,7 @@ async function main() {
    * 限流时间戳会一直留在内存里。所有撤销会话映射的路径都必须调用这里。
    */
   function forgetConversationCaches(key) {
+    cancelStudioBusy(key);
     lastSendFailed.delete(key);
     activeWaits.delete(key);
     queuedHintAt.delete(key);
@@ -3191,6 +3203,9 @@ async function main() {
   }
 
   function reconcileSessionPolicies() {
+    for (const [key, batch] of studioBusyChats) {
+      if (batch.mode !== currentMode || !isSessionAllowedInCurrentMode(key)) cancelStudioBusy(key);
+    }
     // DSH preset 清单未知时**绝不能**做退役判定。
     //
     // 为什么：`sessionPolicy()` 包含 `modePreset()` 的结果，而 `modePreset()` 依赖
@@ -3579,6 +3594,11 @@ async function main() {
       const sendJson = (obj, status = 200) => {
         res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...SECURITY_HEADERS });
         res.end(JSON.stringify(obj, null, 2));
+      };
+      const rejectQuietSend = key => {
+        if (!studioQuietNow(key)) return false;
+        sendJson({ ok: false, error: '已进入私聊勿扰时段，不发送自动回复。' }, 403);
+        return true;
       };
       const readBody = () => new Promise((resolve, reject) => {
         const MAX_BODY_BYTES = 1_000_000;
@@ -4450,10 +4470,10 @@ async function main() {
           let catalogSource = 'fallback';
           try {
             if (!modelCatalogInFlight) {
-              modelCatalogInFlight = withTimeout(fetchModelCatalog(), 3000, 'session/modelCatalog')
+              modelCatalogInFlight = withTimeout(fetchModelCatalog(), 3000, 'models/catalog')
                 .finally(() => { modelCatalogInFlight = null; });
             }
-            const catalog = unwrap(await modelCatalogInFlight, 'session.modelCatalog');
+            const catalog = unwrap(await modelCatalogInFlight, 'models/catalog');
             const group = (catalog?.groups ?? []).find((g) => g?.id === provider);
             const entry = (group?.models ?? []).find((m) => m?.id === model);
             const efforts = entry?.reasoning?.efforts ?? [];
@@ -5515,6 +5535,7 @@ async function main() {
             sendJson({ ok: false, error: '目标不在当前模式允许范围内' }, 403);
             return;
           }
+          if (rejectQuietSend(key)) return;
           if (shouldBlockSilentReply(key)) {
             sendJson({ ok: false, error: '静默模式已开启，当前不允许发送' }, 403);
             return;
@@ -5536,9 +5557,9 @@ async function main() {
               return;
             }
           }
+          const st = getSocialV2State(key);
+          const now = Date.now();
           try {
-            const st = getSocialV2State(key);
-            const now = Date.now();
             const maxPerMinute = Number(sendCfg.maxSendPerMinute) || 0;
             const maxPerHour = Number(sendCfg.maxSendPerHour) || 0;
             const recentMinute = (st.sendTimes || []).filter((t) => now - t < 60000).length;
@@ -5642,6 +5663,7 @@ async function main() {
             sendJson({ ok: false, error: '私聊不需要 @' }, 400);
             return;
           }
+          if (rejectQuietSend(key)) return;
           if (shouldBlockSilentReply(key)) {
             sendJson({ ok: false, error: '静默模式已开启，当前不允许发送' }, 403);
             return;
@@ -5750,6 +5772,7 @@ async function main() {
             sendJson({ ok: false, error: '当前模式不允许操作该会话' }, 403);
             return;
           }
+          if (rejectQuietSend(key)) return;
           if (shouldBlockSilentReply(key)) { sendJson({ ok: false, error: '静默模式已开启，当前不允许拍一拍' }, 403); return; }
           if (kind === 'group' && !targetUserId) {
             sendJson({ ok: false, error: '群聊拍一拍必须指定 targetUserId（要拍的群友 QQ 号）' }, 400);
@@ -5782,7 +5805,7 @@ async function main() {
               await bot.raw('group_poke', { group_id: id, user_id: Number(targetUserId) });
             } else {
               // 私聊拍一拍：send_poke 自动路由到当前私聊对象
-              await bot.raw('send_poke', { user_id: id });
+              await checkedSdkSend(captureSendGuard(key), () => bot.raw('send_poke', { user_id: id }));
             }
             st.lastActionAt = now;
             st.lastAiReplyAt = now;
@@ -6044,6 +6067,7 @@ async function main() {
           if (!agentTokenOk(key, token)) { sendJson({ ok: false, error: 'agent token 无效' }, 403); return; }
           if (!v2ToolEnabled('sendVoice')) { sendJson({ ok: false, error: '工具未启用：qq_send_voice' }, 403); return; }
           if (!v2SessionAllowed(key)) { sendJson({ ok: false, error: '目标不在当前模式允许范围内' }, 403); return; }
+          if (rejectQuietSend(key)) return;
           if (shouldBlockSilentReply(key)) { sendJson({ ok: false, error: '静默模式已开启，当前不允许发送' }, 403); return; }
           const keyMatch = /^(group|private):(\d+)$/.exec(key);
           if (!keyMatch) { sendJson({ ok: false, error: 'key 格式应为 group:群号 或 private:QQ号' }, 400); return; }
@@ -6125,6 +6149,7 @@ async function main() {
             return;
           }
           if (kind === 'private' && atUserId) { sendJson({ ok: false, error: '私聊不需要 @' }, 400); return; }
+          if (rejectQuietSend(key)) return;
           if (shouldBlockSilentReply(key)) { sendJson({ ok: false, error: '静默模式已开启，当前不允许发送' }, 403); return; }
           if (replyToMessageId !== undefined && replyToMessageId !== null && String(replyToMessageId).trim() !== '' && !/^-?[1-9]\d*$/.test(String(replyToMessageId).trim())) {
             sendJson({ ok: false, error: 'replyToMessageId 必须是非零整数（消息 id 可能为负数）' }, 400);
@@ -7406,6 +7431,7 @@ async function main() {
           if (token && !agentTokenOk(key, token)) { sendJson({ ok: false, error: 'agent token 无效' }, 403); return; }
           const flag = isPrivate ? 'sendPrivate' : (isReply ? 'reply' : 'sendGroup');
           if (token && !v2ToolEnabled(flag)) { sendJson({ ok: false, error: `工具未启用：${flag}` }, 403); return; }
+          if (rejectQuietSend(key)) return;
           if (shouldBlockSilentReply(key)) {
             sendJson({ ok: false, error: '静默模式已开启，当前不允许发送' }, 403);
             return;
@@ -7484,6 +7510,7 @@ async function main() {
           const body = await readBody();
           const key = String(body.key ?? '');
           if (!key || !state.sessions[key]) { sendJson({ ok: false, error: '会话不存在' }, 404); return; }
+          cancelStudioBusy(key);
           sessionEpoch++;
           const oldSessionId = state.sessions[key];
           delete state.sessions[key];
@@ -7538,6 +7565,7 @@ async function main() {
         }
         if (req.method === 'POST' && url.pathname === '/api/workspace/reset') {
           sessionEpoch++;
+          for (const key of studioBusyChats.keys()) cancelStudioBusy(key);
           let archivedCount = 0;
           let stoppedCount = 0;
           try {
@@ -7660,9 +7688,20 @@ async function main() {
   // 更新 lastAiReplyAt / 活跃调度，实际群里什么都没收到，而且只有一行滚动日志能看出问题。
   const lastSendFailed = new Map(); // key -> true（下一次成功即清除）
 
-  function sendToQQ(key, msg) {
+  // SDK 请求可能先等全局发送锁和连接。将同一校验带到实际提交前，
+  // 避免队首仍在允许时段、真正发出时已经进入勿扰。
+  function checkedSdkSend(check, send) {
+    check();
+    return studioGate ? studioGate.run(send, { ...studioGate.lease(), beforeSdkSend: check }) : send();
+  }
+
+  function sendControlToQQ(key, msg) {
+    return sendToQQ(key, msg, { automatic: false });
+  }
+
+  function sendToQQ(key, msg, { automatic = true } = {}) {
     if (studioGate?.isNoReply(msg)) return Promise.resolve();
-    const assertSendAllowed = captureSendGuard(key);
+    const assertSendAllowed = captureSendGuard(key, automatic);
     const safeMsg = redactKnownTokensOnly(msg);
     const [kind, id] = key.split(':');
     const parts = splitForQQ(safeMsg);
@@ -7670,9 +7709,9 @@ async function main() {
     for (const part of parts) {
       sendChain = sendChain
         .then(async () => {
-          assertSendAllowed();
-          if (kind === 'private') await withTimeout(bot.sendPrivateMessage(Number(id), text(escapeCqText(part))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
-          else await withTimeout(bot.sendGroupMessage(Number(id), text(escapeCqText(part))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
+          await withTimeout(checkedSdkSend(assertSendAllowed, () => kind === 'private'
+            ? bot.sendPrivateMessage(Number(id), text(escapeCqText(part)))
+            : bot.sendGroupMessage(Number(id), text(escapeCqText(part)))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
           noteStudioSend(key, part);
         })
         .catch((error) => {
@@ -7863,9 +7902,9 @@ async function main() {
       const isLast = i === messages.length - 1;
       sendChain = sendChain
         .then(async () => {
-          assertSendAllowed();
-          if (kind === 'private') await withTimeout(bot.sendPrivateMessage(Number(id), text(escapeCqText(msg))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
-          else await withTimeout(bot.sendGroupMessage(Number(id), text(escapeCqText(msg))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
+          await withTimeout(checkedSdkSend(assertSendAllowed, () => kind === 'private'
+            ? bot.sendPrivateMessage(Number(id), text(escapeCqText(msg)))
+            : bot.sendGroupMessage(Number(id), text(escapeCqText(msg)))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
           noteStudioSend(key, msg);
           sent.push(msg);
         })
@@ -7886,7 +7925,7 @@ async function main() {
   }
 
 
-  async function onebotSend(kind, id, message, replyToMessageId, atUserId = null) {
+  async function onebotSend(kind, id, message, replyToMessageId, atUserId, assertSendAllowed) {
     const segments = [];
     if (replyToMessageId !== undefined && replyToMessageId !== null && String(replyToMessageId).trim() !== '') {
       const rid = String(replyToMessageId).trim();
@@ -7917,7 +7956,7 @@ async function main() {
       },
       body: JSON.stringify(params),
       signal: AbortSignal.timeout(15000)
-    });
+    }, assertSendAllowed);
     const body = await res.json().catch(() => ({}));
     if (!res.ok || body.status !== 'ok' || body.retcode !== 0) {
       const hint = res.status === 426 ? '（HTTP 426：snowluma.httpUrl 可能指向了 WebSocket 端口，请检查 config.json 的 snowluma.httpUrl 是否为 OneBot HTTP API 地址）' : '';
@@ -8321,7 +8360,7 @@ async function main() {
       sendChain = sendChain
         .then(async () => {
           assertSendAllowed();
-          await onebotSend(kind, id, msg, useReply, useAt);
+          await onebotSend(kind, id, msg, useReply, useAt, assertSendAllowed);
           noteStudioSend(key, msg);
           sent.push(msg);
         })
@@ -8353,17 +8392,23 @@ async function main() {
   }
 
   // 入队校验无法约束排队等待期间的权限变化，每条消息临近实际发送时再次校验。
-  function captureSendGuard(key) {
+  function captureSendGuard(key, automatic = true) {
     const policy = sessionPolicy(key);
     const sessionId = state.sessions[key];
     const studioLease = studioGate?.lease();
     return () => {
       studioGate?.assert(studioLease);
+      if (automatic && studioQuietNow(key)) throw new Error('已进入私聊勿扰时段，取消本次自动回复。');
       if (!isSessionAllowedInCurrentMode(key) || policy !== sessionPolicy(key)
           || (sessionId && state.sessions[key] !== sessionId)) {
         throw new Error('发送已取消：会话、模式或白名单已变化');
       }
     };
+  }
+
+  function studioQuietNow(key) {
+    return !!(studioGate && currentMode !== 'closed-agent' && /^private:\d+$/.test(key)
+      && studioGate.quietNow?.(key, cfg.snowluma.expectedSelfQQ));
   }
 
   // 静默模式：除 owner 私聊外，不发送任何在途 AI 回复。
@@ -9294,9 +9339,15 @@ async function main() {
     const skipWake = () => {
       pendingWakeKeys.delete(key);
       disarmPendingWakeLease(key);
+      if (opts.farewell && isSocialEnabled()) leaveActive(key);
       return { ok: true, skipped: true };
     };
-    if (wakeBlocked()) return skipWake();
+    const skipQuiet = () => {
+      if (!studioQuietNow(key)) return false;
+      if (opts.studioThrough && studioGate.valid()) studioGate.reviewed(key, opts.studioThrough);
+      return true;
+    };
+    if (wakeBlocked() || skipQuiet()) return skipWake();
     if (!dshReady) {
       const items = queued.get(key) ?? [];
       if (items.length >= QUEUE_MAX) {
@@ -9340,6 +9391,7 @@ async function main() {
     }
     // 媒体解析成功后再标记退场，避免解析异常时残留退场标记。
     if (!isCurrentSession(key, sessionId)) throw new Error('投递前会话已重置或权限已变化');
+    if (skipQuiet()) return skipWake();
     if (opts.farewell) social.exitingSessions.add(sessionId);
     let accepted;
     try {
@@ -9432,6 +9484,7 @@ async function main() {
     // 所有"发过消息或已有状态"的群都参与状态机（观望中的群也做主动判定）
     const keys = new Set([...social.states.keys(), ...social.recentMessages.keys()]);
     for (const key of keys) {
+      if (studioBusyChats.has(key)) continue;
       const st = socialState(key);
       if (st.phase === 'idle') {
         // ── 观望阶段：第三种触发（主动开话题，仅群聊生效） ─────────────────
@@ -9975,7 +10028,7 @@ async function main() {
   }
 
   // ── 二代仿真模式（reserved2）唤醒调度 ──────────────────────────────────
-  function appendSocialV2Message(key, sender, textContent, plainContent, quoteTargetIsSelf, isOwner, messageId, media = [], userId = null, forwardIds = []) {
+  function appendSocialV2Message(key, sender, textContent, plainContent, quoteTargetIsSelf, isOwner, messageId, media = [], userId = null, forwardIds = [], { receivedAt = Date.now(), persist = true } = {}) {
     const st = getSocialV2State(key);
     const recentLimit = Number(cfg.socialV2?.context?.recentLimit) || 100;
     const unreadLimit = Number(cfg.socialV2?.context?.unreadLimit) || 30;
@@ -10017,10 +10070,10 @@ async function main() {
       hasMedia: safeMedia.length > 0,
       forwardIds: safeForwardIds,
       hasForward: safeForwardIds.length > 0,
-      time: Date.now()
+      time: receivedAt
     };
     st.lastUnreadSeq = msg.seq;
-    st.lastIncomingAt = Date.now();
+    st.lastIncomingAt = Math.max(st.lastIncomingAt || 0, receivedAt);
     st.preSleepWaitSatisfiedAt = 0; // 有新消息进来，之前的“沉睡前已等待/已观察”作废
     st.preSleepWaitObservedAt = 0;
     st.preSleepWaitAccumMs = 0;
@@ -10035,7 +10088,7 @@ async function main() {
       const participantHit = Array.isArray(t.participants) && t.participants.some((p) => p && lowerPlain.includes(String(p)));
       if (topicHit || participantHit) t.lastMentionAt = Date.now();
     }
-    saveSocialV2State();
+    if (persist) saveSocialV2State();
   }
 
   // 二代拍一拍事件写入最近/未读消息流，让 AI 能看到“谁拍了拍谁/拍了拍我”。
@@ -10456,6 +10509,8 @@ async function main() {
   async function sendWakePromptV2(key, reason, opts = {}) {
     if (cfg.socialV2?.enabled === false) return false;
     if (currentMode !== 'reserved2' || socialV2.paused) return false;
+    if (skipQuietWake(key)) return true; // 本次不唤醒，禁止补投路径重新排队
+    if (studioBusyChats.has(key)) return false; // 到期时统一唤醒，不让定时检查绕过等待
     if (!isSessionAllowedInCurrentMode(key)) {
       log(`[reserved2] 跳过唤醒 ${key}（${reason}）：会话已不在当前模式允许范围内`);
       return false;
@@ -10583,6 +10638,7 @@ async function main() {
   // 繁忙原因的稳定标识 → 可读标签。日志里必须能看出"是谁在挡"，
   // 否则排查"会话繁忙导致消息被吞"只能靠猜（这正是之前 193 次暂存查不出所以然的原因）。
   const BUSY_LABELS = {
+    studioBusy: 'Studio 忙碌等待',
     pendingWakeTimer: '已有待投递唤醒（合并窗口）',
     pendingWakeLease: '上一条唤醒仍在途',
     promptQueue: 'prompt 队列在跑/有积压',
@@ -10611,6 +10667,8 @@ async function main() {
    * @returns {null|{code: string, sinceMs: number|null}} 不忙返回 null
    */
   function conversationBusyReasonV2(key, st) {
+    const held = studioBusyChats.get(key);
+    if (held) return { code: 'studioBusy', sinceMs: Date.now() - held.started };
     if (st && st.pendingWakeTimer) {
       const at = Number(st.pendingWakeTimerAt);
       return { code: 'pendingWakeTimer', sinceMs: Number.isFinite(at) ? Date.now() - at : null };
@@ -10726,6 +10784,7 @@ async function main() {
     if (cfg.socialV2?.enabled === false || socialV2.paused) return;
     if (currentMode !== 'reserved2') return;
     if (!isSessionAllowedInCurrentMode(key)) return;
+    if (skipQuietWake(key)) return;
     const st = getSocialV2State(key);
     prunePendingWakeReasons(st);
     const queued = Array.isArray(st.pendingWakeReasons) ? st.pendingWakeReasons.length : 0;
@@ -10846,6 +10905,8 @@ async function main() {
     //   false = 这次没排上（已禁用/暂停/不在允许范围/被繁忙挡住）
     if (cfg.socialV2?.enabled === false) return false;
     if (socialV2.paused) return false;
+    if (skipQuietWake(key)) return true;
+    if (studioBusyChats.has(key)) return true; // 已有一个携带整批来信的待唤醒任务
     if (!isSessionAllowedInCurrentMode(key)) {
       log(`[reserved2] 跳过计划唤醒 ${key}（${reason}）：会话已不在当前模式允许范围内`);
       return false;
@@ -10999,9 +11060,16 @@ async function main() {
     log(`[reserved2] 已安排主动机会检查 ${key}，约 ${Math.round(delay / 60000)}min 后`);
   }
 
-  function clearSocialV2Timers(key) {
-    // 定时兜底也要一起撤掉：放在早退之前，避免 state 已被删掉时留下孤儿定时器
+  // 只清理自动回应的意图。不要伪造已读回执，也不破坏后续的主动检查配置。
+  function skipQuietWake(key) {
+    if (!studioQuietNow(key)) return false;
+    clearReplyWakeV2(key);
+    return true;
+  }
+
+  function clearReplyWakeV2(key) {
     clearPendingWakeDrain(key);
+    cancelReplyCheckV2(key);
     const st = socialV2.conversations.get(key);
     if (!st) return;
     if (st.pendingWakeTimer) {
@@ -11010,13 +11078,17 @@ async function main() {
       st.pendingWakeTimerAt = null;
     }
     st.pendingWakeReason = null;
+    if (Array.isArray(st.pendingWakeReasons)) st.pendingWakeReasons.length = 0;
+  }
+
+  function clearSocialV2Timers(key) {
+    if (studioBusyChats.get(key)?.mode === 'reserved2') cancelStudioBusy(key);
+    clearReplyWakeV2(key);
+    const st = socialV2.conversations.get(key);
+    if (!st) return;
     if (st.sleepTimer) {
       clearTimeout(st.sleepTimer);
       st.sleepTimer = null;
-    }
-    if (st.replyCheckTimer) {
-      clearTimeout(st.replyCheckTimer);
-      st.replyCheckTimer = null;
     }
     if (st.proactiveTimer) {
       clearTimeout(st.proactiveTimer);
@@ -11024,8 +11096,6 @@ async function main() {
     }
     // 倒计时基准也要清，否则控制台会显示一个已经不存在的"下次检查"
     st.proactiveNextAt = 0;
-    if (Array.isArray(st.pendingWakeReasons)) st.pendingWakeReasons.length = 0;
-    clearPendingWakeDrain(key);
   }
 
   function clearAllSocialV2Timers() {
@@ -11052,8 +11122,79 @@ async function main() {
     promptQueues.clear();
   }
 
+  function cancelStudioBusy(key) {
+    const batch = studioBusyChats.get(key);
+    if (!batch) return;
+    clearTimeout(batch.timer);
+    studioBusyChats.delete(key);
+    studioGate.clearBusy(key);
+  }
+
+  async function releaseStudioBusy(key, batch) {
+    if (studioBusyChats.get(key) !== batch) return;
+    cancelStudioBusy(key);
+    if (!studioGate.valid(batch.lease)) {
+      if (!studioGate.closed) studioGate.markPending(key);
+      return;
+    }
+    if (currentMode !== batch.mode || !isSessionAllowedInCurrentMode(key) ||
+        shouldBlockSilentReply(key) || pending.has(key) || studioQuietNow(key) ||
+        (currentMode === 'reserved2' && (socialV2.paused || cfg.socialV2?.enabled === false))) return;
+    if (batch.rows.some(({ event, isOwner }) => !accountIngressDecision(cfg, event).allowed ||
+        isOwner !== (String(event.user_id) === String(cfg.ownerQQ ?? '')))) return;
+    batch.rows.sort((a, b) => a.receivedAt - b.receivedAt);
+    return studioGate.run(() => dispatchIncoming('private', key, batch.rows), batch.lease);
+  }
+
+  // 暂存来信而非生成好的回复。二代已有的 qq_wait_for_messages 会直接读未读流，
+  // 因此到期前只写接管日志，不提前追加到模型可见的未读流。整个等待不持有发送锁。
+  function holdStudioPrivate(key, row) {
+    let batch = studioBusyChats.get(key);
+    if (batch && (batch.mode !== currentMode || !studioGate.valid(batch.lease))) {
+      cancelStudioBusy(key);
+      batch = null;
+    }
+    // 追发沿用本轮的决定，但进入勿扰后撤销整批，不延后补发。
+    if (batch) {
+      if (skipQuietWake(key)) {
+        cancelStudioBusy(key);
+        return true;
+      }
+    } else {
+      if (currentMode === 'reserved2' && (socialV2.paused || cfg.socialV2?.enabled === false ||
+          socialV2.conversations.get(key)?.pendingWakeTimer)) return skipQuietWake(key);
+      const until = studioGate.busyUntil?.(key, cfg.snowluma.expectedSelfQQ);
+      if (until === -1) {
+        // 未抽中的消息只留接管日志；若已进入勿扰，还要撤掉旧的补投计时。
+        if (currentMode === 'reserved2') skipQuietWake(key);
+        return true;
+      }
+      if (!until) return false;
+      batch = { started: Date.now(), mode: currentMode, lease: studioGate.lease(), rows: [] };
+      studioBusyChats.set(key, batch);
+      cancelReplyCheckV2(key);
+      batch.timer = setTimeout(() => {
+        void releaseStudioBusy(key, batch).catch(error => log('处理忙碌期间私聊消息出错:', error?.message ?? error));
+      }, Math.max(0, until - Date.now()));
+      batch.timer.unref?.();
+    }
+    if (row.messageRef && batch.rows.some(item => item.messageRef === row.messageRef)) return true;
+    // 只保留规范化正文、媒体引用和复核权限所需的字段，避免长时间持有整个网关事件。
+    const { user_id, self_id, message_id, msg_id, sender } = row.event;
+    const event = { message_type: 'private', user_id, self_id, message_id, msg_id,
+      sender: { user_id: sender?.user_id, nickname: sender?.nickname } };
+    batch.rows.push({ ...row, event });
+    if (batch.rows.length > QUEUE_MAX) {
+      batch.rows.shift();
+      if (!batch.capped) log(`忙碌期间来信较多，仅最近 ${QUEUE_MAX} 条进入回复上下文，完整来信仍在接管日志中。`);
+      batch.capped = true;
+    }
+    return true;
+  }
+
   // QQ 消息 → DSH prompt
   async function handleIncoming(kind, id, event, cfg) {
+    const receivedAt = Date.now();
     const ingress = accountIngressDecision(cfg, { ...event, message_type: event.message_type || kind });
     if (!ingress.allowed) {
       accountIngressDrops[ingress.reason] = (accountIngressDrops[ingress.reason] || 0) + 1;
@@ -11132,17 +11273,18 @@ async function main() {
 
     // 控制类话语：仅管理员（ownerQQ）可下达；群友触发直接拦截
     if (!isOwner && /进入角色扮演|退出角色扮演|切换角色|设置角色|改角色|换角色|关闭角色扮演|开启角色扮演/.test(plainContent)) {
-      await sendToQQ(key, '角色切换仅管理员可在管理端操作，群内不支持。');
+      await sendControlToQQ(key, '角色切换仅管理员可在管理端操作，群内不支持。');
       return;
     }
 
     // 管理命令：仅管理员（ownerQQ）可用，且由桥接直接执行（硬性，不经过模型）
     if (plainContent.startsWith('/')) {
       if (!isOwner) {
-        await sendToQQ(key, '管理命令仅管理员可用。');
+        await sendControlToQQ(key, '管理命令仅管理员可用。');
         return;
       }
       if (plainContent === '/reset' || plainContent === '/new') {
+        cancelStudioBusy(key);
         const old = state.sessions[key];
         if (old) {
           sessionEpoch++;
@@ -11191,48 +11333,63 @@ async function main() {
           try { await api.stopSessionWork(old); }
           catch (error) { log(`⚠️ 停止旧会话失败 ${key}：${error?.message ?? error}；请在 DSH 检查旧任务`); }
           try { await api.workspace.archiveSession({ sessionId: old }); } catch {}
-          await sendToQQ(key, '已重置会话，下次消息将开新上下文');
+          await sendControlToQQ(key, '已重置会话，下次消息将开新上下文');
         }
         return;
       }
       if (plainContent === '/status') {
         const rs = readRoleState();
-        await sendToQQ(key, `会话 ${state.sessions[key] ?? '未创建'}；白名单 ${allowed(kind, id, cfg) ? '通过' : '拦截'}；角色 ${rs.role ?? '无'}；模式 ${rs.mode}`);
+        await sendControlToQQ(key, `会话 ${state.sessions[key] ?? '未创建'}；白名单 ${allowed(kind, id, cfg) ? '通过' : '拦截'}；角色 ${rs.role ?? '无'}；模式 ${rs.mode}`);
         return;
       }
       if (plainContent === '/role' || plainContent.startsWith('/role ')) {
         const name = sanitizeRoleName(plainContent.slice(5).trim());
         if (!name || name === 'off' || name === 'clear') {
           writeRoleState(null, roleState.mode);
-          await sendToQQ(key, '已清除角色，恢复正常人格。');
+          await sendControlToQQ(key, '已清除角色，恢复正常人格。');
         } else {
           const roleFile = path.join(ROOT, 'roles', name + '.md');
           if (!fs.existsSync(roleFile)) {
-            await sendToQQ(key, `角色「${name}」不存在。角色文件放 qq-bridge/roles/ 目录。`);
+            await sendControlToQQ(key, `角色「${name}」不存在。角色文件放 qq-bridge/roles/ 目录。`);
           } else {
             writeRoleState(name, roleState.mode);
-            await sendToQQ(key, `已切换角色：${name}。`);
+            await sendControlToQQ(key, `已切换角色：${name}。`);
           }
         }
         return;
       }
       if (plainContent === '/silent' || plainContent === '/quiet') {
         writeRoleState(roleState.role, 'silent');
-        await sendToQQ(key, '已进入静默模式：群友消息不再回复，仅管理员可对话。');
+        await sendControlToQQ(key, '已进入静默模式：群友消息不再回复，仅管理员可对话。');
         return;
       }
       if (plainContent === '/active' || plainContent === '/speak') {
         writeRoleState(roleState.role, 'active');
-        await sendToQQ(key, '已退出静默模式，恢复正常回复。');
+        await sendControlToQQ(key, '已退出静默模式，恢复正常回复。');
         return;
       }
       // 其余 / 开头内容照常发给 DSH（DSH 的斜杠命令原样执行，如 /model）
     }
 
+    const row = { event, isOwner, textContent, plainContent, quoteTargetIsSelf, messageRef, mediaList, receivedAt,
+      forwardIds: currentMode === 'reserved2' ? extractForwardIds(event.message ?? []) : [] };
+    if (studioGate && kind === 'private' && currentMode !== 'closed-agent' &&
+        !plainContent.startsWith('/') && holdStudioPrivate(key, row)) return;
+    return dispatchIncoming(kind, key, [row]);
+  }
+
+  async function dispatchIncoming(kind, key, rows) {
+    const last = rows.at(-1);
+    const { event, isOwner, quoteTargetIsSelf } = last;
+    let { textContent, plainContent, messageRef, mediaList } = last;
     // 二代仿真模式（reserved2）：唤醒调度
     if (currentMode === 'reserved2') {
       const sender = kind === 'group' ? (event.sender?.card || event.sender?.nickname || String(event.user_id)) : '私聊';
-      appendSocialV2Message(key, sender, textContent, plainContent, quoteTargetIsSelf, isOwner, event.message_id ?? event.msg_id ?? null, mediaList, event.user_id ?? null, extractForwardIds(event.message ?? []));
+      for (const item of rows) {
+        appendSocialV2Message(key, sender, item.textContent, item.plainContent, item.quoteTargetIsSelf, item.isOwner,
+          item.event.message_id ?? item.event.msg_id ?? null, item.mediaList, item.event.user_id ?? null, item.forwardIds,
+          { receivedAt: item.receivedAt, persist: item === last });
+      }
       // 二代同样收集群聊黑话学习素材（AI 自主提交之外，桥接仍自动提取高频陌生词）
       if (kind === 'group') feedSlangWindow(key, sender, plainContent);
       if (socialV2.paused) {
@@ -11252,6 +11409,13 @@ async function main() {
       }
       appendActivity(`${key} [reserved2] 消息已入未读：${textContent.slice(0, 80)}`);
       return;
+    }
+
+    if (rows.length > 1) {
+      textContent = rows.map(item => item.textContent + mediaHintFor(key, item.messageRef, item.mediaList)).join('\n');
+      plainContent = rows.map(item => item.plainContent).join('\n');
+      messageRef = ''; // 每条媒体提示已在上面与其原始消息 ID 绑定
+      mediaList = rows.flatMap(item => item.mediaList);
     }
 
     // 黑话学习素材：只从群聊普通消息进入滚动窗口（命令/角色控制语不学；只学当前消息自己的文字，不学引用原文）
@@ -11300,6 +11464,7 @@ async function main() {
         st.probeDeadline = 0;
         // 私聊：发给你就是叫你，直接即时投递，不等轮询、不参与沉默
         if (kind === 'private') {
+          st.lastCheckAt = Date.now(); // 该批已由私聊路径接收，避免下一次活跃轮询重复投递
           const promptText = `${roleHint ? roleHint + '\n\n' : ''}${isOwner ? '【管理员】' : ''}${textContent}${mediaHintFor(key, messageRef, mediaList)}`;
           scheduleSocialReply(
             key, promptText,
@@ -11328,7 +11493,6 @@ async function main() {
 
       // 触发成功：进入活跃，贴最近上下文 + 当前消息 + 人格（仅此一次），让 AI 回复
       enterActive(key);
-      const roleHint = currentRoleHint();
       const currentLine = (isOwner && kind === 'private') ? `【管理员】${sender}：${textContent}` : `${sender}：${textContent}`;
       const directionHint = textContent.includes('[引用') ? DIRECTION_HINT + '\n' : '';
       const replyInstruction = direct
@@ -11358,7 +11522,7 @@ async function main() {
         items.shift();
         log(`队列满（${QUEUE_MAX}），丢弃最旧消息 (${key})`);
       }
-      items.push({ promptText, media: mediaList });
+      items.push({ promptText, media: mediaList, studioLease: studioGate?.lease() });
       queued.set(key, items);
       const now = Date.now();
       if ((queuedHintAt.get(key) ?? 0) + QUEUE_HINT_COOLDOWN_MS < now) {
@@ -11385,6 +11549,7 @@ async function main() {
       content = [{ type: 'text', text: withSlangContext(promptText, key) }, ...imageParts];
     }
     if (!isCurrentSession(key, sessionId)) throw new Error('投递前会话已重置或权限已变化');
+    if (studioQuietNow(key)) return;
     const accepted = await studioPrompt({
       sessionId,
       mode: 'queue',
@@ -11450,13 +11615,13 @@ async function main() {
         if (pending.get(key) === p) pending.delete(key);
       } catch (error) {
         log('回答问题失败（保留挂起以便重试）:', error.message);
-        await sendToQQ(key, '⚠️ 回答提交失败，请再回复一次。');
+        await sendControlToQQ(key, '⚠️ 回答提交失败，请再回复一次。');
       }
       return;
     }
     if (p.kind === 'approval') {
       if (!isOwner) {
-        await sendToQQ(key, '审批仅管理员可操作');
+        await sendControlToQQ(key, '审批仅管理员可操作');
         return;
       }
       const t = answerText.trim().toLowerCase();
@@ -11464,7 +11629,7 @@ async function main() {
       for (const w of APPROVE_WORDS) if (t === w) outcome = 'allowed-once';
       for (const w of REJECT_WORDS) if (t === w) outcome = 'rejected';
       if (!outcome) {
-        await sendToQQ(key, '请回复「通过」或「拒绝」来决定这个审批');
+        await sendControlToQQ(key, '请回复「通过」或「拒绝」来决定这个审批');
         return;
       }
       try {
@@ -11474,12 +11639,12 @@ async function main() {
           outcome: { kind: 'result', value: outcome }
         });
         log(`已处理审批 (${key}): ${outcome}`, receipt);
-        await sendToQQ(key, outcome === 'allowed-once' ? '✅ 已通过审批' : '❌ 已拒绝审批');
+        await sendControlToQQ(key, outcome === 'allowed-once' ? '✅ 已通过审批' : '❌ 已拒绝审批');
         // 只有回执成功才移除挂起，且必须仍是同一个挂起（防止期间被新请求覆盖）
         if (pending.get(key) === p) pending.delete(key);
       } catch (error) {
         log('处理审批失败（保留挂起以便重试）:', error.message);
-        await sendToQQ(key, '⚠️ 审批回执提交失败，请再回复一次「通过」或「拒绝」。');
+        await sendControlToQQ(key, '⚠️ 审批回执提交失败，请再回复一次「通过」或「拒绝」。');
       }
       return;
     }
@@ -11511,6 +11676,7 @@ async function main() {
       key = convKey('private', id);
     }
     if (!modeAllowed(key, kind, id, cfg, currentMode)) return;
+    if (studioQuietNow(key)) return;
     if (currentMode !== 'reserved2') {
       appendActivity(`${key} 收到拍一拍事件（非 reserved2，仅记录）：${senderId} -> ${targetId}`);
       return;
@@ -11561,7 +11727,7 @@ async function main() {
         if (!isCurrentSession(key, entry.sessionId) || (studioGate && !studioGate.valid(studioLease))) { void cancelPendingEntry(entry).catch(() => {}); return; }
         log(`挂起请求超时 (${key})`);
         cancelPendingEntry(entry).catch(() => {});
-        sendToQQ(key, '⏰ 等待回答超时，已取消该请求');
+        sendControlToQQ(key, '⏰ 等待回答超时，已取消该请求');
       }
     }, cfg.questionTimeoutMs);
     entry.timer = timer;
@@ -11725,6 +11891,15 @@ async function main() {
                 if (silentQueue.length > 0) social.silentTurns.set(frame.sessionId, silentQueue);
                 else social.silentTurns.delete(frame.sessionId);
                 log(`摘要投喂 turn 结束，静默 (${key})`);
+                continue;
+              }
+              if (skipQuietWake(key)) {
+                pendingWakeKeys.delete(key);
+                disarmPendingWakeLease(key);
+                wakeConfigUpdatedKeys.delete(key);
+                markReadCalledKeys.delete(key);
+                wakeConfigMissCount.delete(key);
+                if (isFarewell) leaveActive(key);
                 continue;
               }
               // reserved2 防遗忘：每次唤醒回合结束时，若 AI 没有调用 qq_set_wake_config 设置下一次唤醒条件，
@@ -11984,7 +12159,7 @@ async function main() {
           } else if (frame.type === 'question/requested') {
             const key = reverse.get(frame.sessionId);
             if (!key) continue;
-            if (!isCurrentSession(key, frame.sessionId)) { await cancelPendingEntry({ ...frame, kind: 'question' }); continue; }
+            if (!isCurrentSession(key, frame.sessionId) || studioQuietNow(key)) { await cancelPendingEntry({ ...frame, kind: 'question' }); continue; }
             const lines = frame.questions.map((q, i) => {
               const qText = String(q.question ?? '');
               const sensitive = shouldAuditKey(key) && SENSITIVE_RE.test(qText);
@@ -12003,7 +12178,7 @@ async function main() {
               return s;
             });
             await sendToQQ(key, '❓ agent 需要你回答：\n' + lines.join('\n') + '\n（直接回复选项文字或输入你的回答）');
-            if (!isCurrentSession(key, frame.sessionId) || (studioGate && !studioGate.valid(studioFrameLease))) { await cancelPendingEntry({ ...frame, kind: 'question' }); continue; }
+            if (!lastSendSucceeded(key) || !isCurrentSession(key, frame.sessionId) || (studioGate && !studioGate.valid(studioFrameLease))) { await cancelPendingEntry({ ...frame, kind: 'question' }); continue; }
             await registerPending(key, { kind: 'question', rpcId: envelope.rpcId, sessionId: frame.sessionId, clientId: frame.clientId, eventId: frame.eventId, questions: frame.questions }, studioFrameLease);
           } else if (frame.type === 'approval/requested') {
             const key = reverse.get(frame.sessionId);
@@ -12018,7 +12193,7 @@ async function main() {
             const sensitiveTool = shouldAuditKey(key) && SENSITIVE_RE.test(rawToolName);
             if (sensitiveTool) log(`⚠️ 审批工具名含敏感信息，已隐藏 (${key})`);
             const safeToolName = sensitiveTool ? '（含敏感信息，已隐藏）' : rawToolName;
-            await sendToQQ(key, `🔐 agent 请求审批：${safeToolName}${reason}\n回复「通过」或「拒绝」`);
+            await sendControlToQQ(key, `🔐 agent 请求审批：${safeToolName}${reason}\n回复「通过」或「拒绝」`);
             if (!isCurrentSession(key, frame.sessionId) || (studioGate && !studioGate.valid(studioFrameLease))) { await cancelPendingEntry({ ...frame, kind: 'approval' }); continue; }
             await registerPending(key, { kind: 'approval', rpcId: envelope.rpcId, sessionId: frame.sessionId, clientId: frame.clientId, eventId: frame.eventId, toolName: frame.toolName }, studioFrameLease);
           } else if (frame.type === 'stream/error') {
@@ -12067,7 +12242,7 @@ async function main() {
       return await studioGate.run(() => dispatchShare({
         gate: studioGate, account: String(cfg.snowluma.expectedSelfQQ),
         deliver: async ({key, body, image, mark, origin}) => {
-          const allowed = captureSendGuard(key);
+          const allowed = captureSendGuard(key, false);
           const segments = [];
           if (body) {
             assertOutboundAuditOk(key, body);
@@ -12099,11 +12274,20 @@ async function main() {
     const originalRequest = studioRequest;
     bot.request = async (action, params, options = {}) => {
       if (!/^(?:send_|upload_(?:private|group)_file|group_poke|friend_poke|set_input_status)/.test(action)) return originalRequest(action, params, options);
-      return studioGate.send(async signal => { await bot.connect(); studioGate.assert(); return originalRequest(action, params, { ...options, signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal }); }, options.signal);
+      return studioGate.send(async signal => {
+        await bot.connect();
+        studioGate.assert();
+        studioGate.lease().beforeSdkSend?.();
+        return originalRequest(action, params, { ...options, signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal });
+      }, options.signal);
     };
     studioGate.watch({
       pause: async () => {
         socialV2.paused = true; cancelAllSocialTimers();
+        for (const key of studioBusyChats.keys()) {
+          studioGate.markPending(key);
+          cancelStudioBusy(key);
+        }
         for (const [key, st] of socialV2.conversations) {
           const sid = state.sessions[key];
           if (promptQueues.has(key) || (sid && collectors.has(sid)) || st.unread?.length) {
@@ -12152,6 +12336,7 @@ async function main() {
     const content = (event.message || []).map(row => row.type === 'text' ? row.data?.text || '' : `[${row.type}]`).join('');
     const added = studioGate.record(key, { id: event.message_id ?? event.msg_id ?? crypto.randomUUID(), direction: 'self', sender: 'self', userId: event.self_id, text: content, time: Number(event.time) * 1000 || Date.now() });
     if (!added) return;
+    cancelStudioBusy(key);
     {
       const st = getSocialV2State(key);
       const messageId = event.message_id ?? event.msg_id ?? null;

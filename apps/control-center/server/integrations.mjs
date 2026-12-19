@@ -102,10 +102,11 @@ export class Integrations {
     return value;
   }
   async findDsh(processes) {
-    if (this.dsh && Date.now() - this.dshChecked < 20000) return this.dsh;
+    const desktop = processes.filter(item => item.role === 'dsh').flatMap(item => item.ports.map(port => `http://127.0.0.1:${port}`));
+    if (this.dsh && Date.now() - this.dshChecked < 20000 && (!desktop.length || desktop.includes(this.dsh.url))) return this.dsh;
     let base = 'http://127.0.0.1:3080';
     try { base = (await this.qqConfig('qq-main')).dsh.baseUrl; } catch {}
-    const candidates = [...new Set([base, ...processes.filter(item => item.role === 'dsh').flatMap(item => item.ports.map(port => `http://127.0.0.1:${port}`))])].filter(value => /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(value));
+    const candidates = [...new Set(desktop.length ? desktop : [base])].filter(value => /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(value));
     if (!this.dshModule) this.dshModule = await import(pathToFileURL(path.join(this.layout.bridgeRoot, 'src/dsh-client.js')));
     const probes = candidates.slice(0, 8).map(async url => {
       const api = new this.dshModule.NodeApiClient(url, 900, { tokenExplicit: false });
@@ -126,15 +127,25 @@ export class Integrations {
     if (payload.sendTest !== undefined) throw new Error('连接管理不发送测试消息。');
     const dsh = await this.findDsh(await this.platform.inspect());
     if (!dsh) throw new Error('请先启动 DSH，并确认已开启本机服务。');
-    if (method !== 'connection.status' && await this.weixinNeedsReload()) throw new Error('DSH 尚未加载新版微信接管保护，请在 DSH 内正常退出并重新打开一次后再连接微信机器人。');
+    if (method !== 'connection.status' && await this.weixinNeedsReload(dsh)) throw new Error('未能核对 DSH 的微信接管保护。请检查本地 IM 插件是否已正确加载。');
+    const value = await this.weixinRpc(dsh, method, payload);
+    this.healthAt = 0;
+    return redact(value);
+  }
+  async weixinRpc(dsh, method, payload = {}) {
+    const rpcId = crypto.randomUUID();
     const response = await dsh.api.doFetch(`${dsh.url}/api/dsh-im/weixin`, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ type: 'client-request', rpcId: crypto.randomUUID(), method: 'dsh-im/weixin', payload: { method, payload } }), signal: AbortSignal.timeout(15000) });
+      body: JSON.stringify({ type: 'client-request', rpcId, method: 'dsh-im/weixin', payload: { method, payload } }),
+      signal: AbortSignal.timeout(method === 'studio.guard' ? 2000 : 15000) });
     if (response.status === 404) throw new Error('DSH 未加载 dsh-im。请在当前任务结束后重启 DSH，再打开此页面。');
     if (!response.ok) throw new Error(`DSH 微信管理接口返回 HTTP ${response.status}。`);
-    const envelope = await response.json();
-    if (!envelope.result?.ok) throw new Error(envelope.result?.error?.message || '微信插件拒绝操作。');
-    this.healthAt = 0;
-    return redact(envelope.result.value);
+    const envelope = await response.json().catch(() => null);
+    if (envelope?.type !== 'server-response' || envelope.rpcId !== rpcId)
+      throw new Error('DSH 微信管理接口响应不匹配，请重新检查连接。');
+    if (envelope.result?.error?.code === 'weixin-startup-failed')
+      throw new Error('DSH 已启动，但微信机器人初始化失败。请检查桌面端是否加载了适配当前版本的本地 dsh-im 插件。');
+    if (envelope.result?.ok !== true) throw new Error(envelope.result?.error?.message || '微信插件拒绝操作。');
+    return envelope.result.value;
   }
   async snowBase(processes = null) {
     processes ??= await this.platform.inspect();
@@ -151,11 +162,21 @@ export class Integrations {
     }
     return null;
   }
-  async weixinNeedsReload(processes = null) {
-    processes ??= await this.platform.inspect();
-    const dsh = processes.filter(row => row.role === 'dsh');
-    if (!dsh.length) return false;
-    try { const bundle = await fs.stat(path.join(this.layout.wechatRoot, 'projects/dsh-im/lib/index.js')); return Math.min(...dsh.map(row => row.created)) * 1000 < bundle.mtimeMs - 1500; }
+  async weixinNeedsReload(dsh) {
+    if (!dsh) return false;
+    // Desktop can reload an IM bundle without restarting Electron. Compare
+    // the bundle actually evaluated in the Host with the managed local build.
+    try {
+      const file = path.join(this.layout.wechatRoot, 'projects/dsh-im/lib/index.js');
+      const stat = await fs.stat(file);
+      const stamp = [stat.size, stat.mtimeMs, stat.ctimeMs].join('/');
+      if (stamp !== this.imBundle?.stamp) {
+        const digest = crypto.createHash('sha256').update(await fs.readFile(file)).digest('hex');
+        this.imBundle = { stamp, digest };
+      }
+      const guard = await this.weixinRpc(dsh, 'studio.guard');
+      return guard?.managed !== true || guard.bundle !== this.imBundle.digest;
+    }
     catch { return true; }
   }
   async snowLogin(payload) {
@@ -287,7 +308,8 @@ export class Integrations {
   async wechatReadiness() {
     try {
       const cfg = (await readDocument(await this.file('wechat-settings'))).value;
-      if (!cfg.wechat.self_nick || !cfg.wechat.bot_account) return { ready: false, detail: '请先填写本人昵称和账号数据目录。' };
+      if (!cfg.wechat.self_nick || !cfg.wechat.bot_account) return { ready: false, detail: !cfg.wechat.self_nick && !cfg.wechat.bot_account
+        ? '请先填写本人昵称和账号数据目录。' : !cfg.wechat.self_nick ? '请先填写本人微信昵称。' : '请先选择本人微信账号目录。' };
       if (!cfg.wechat.master_chat && !cfg.wechat.group_chats?.length) return { ready: false, detail: '请先选择要代聊的好友或群。' };
       if (cfg.wechat.master_chat && [cfg.wechat.self_nick, cfg.wechat.bot_account].includes(cfg.wechat.master_chat)) return { ready: false, detail: '私聊对象目前与本人信息相同，请改为目标好友的显示名称。' };
       const wrapper = await fs.readFile(this.layout.wechatEntry, 'utf8');
@@ -338,7 +360,7 @@ export class Integrations {
       return { id, name: names[id], description: descriptions[id], state, detail, url, pids: pids.map(item => item.pid), operation: this.operations.get(id) ?? null, canStop: id !== 'dsh', canStart: state !== 'needs-config' && (id !== 'wechat-personal' || ready.ready) };
     }));
     this.healthCache = { services, tools: await this.chatTools.snapshot(processes), snowAuthenticated: Boolean(this.snowToken && this.snowTokenBase === snowUrl), snowUrl, dshUrl: dsh?.url ?? null,
-      weixinNeedsReload: await this.weixinNeedsReload(processes), replyControl: await this.replyControl.snapshot(), wechatReady: ready, generatedAt: new Date().toISOString(), localOnly: true, demo: false };
+      weixinNeedsReload: await this.weixinNeedsReload(dsh), replyControl: await this.replyControl.snapshot(), wechatReady: ready, generatedAt: new Date().toISOString(), localOnly: true, demo: false };
     this.healthAt = Date.now();
     return { ...this.healthCache, jobs: [...this.jobs.values()].slice(-8), events: this.events.slice(-40) };
   }

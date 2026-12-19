@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { activeHarnessInteractionOwner, clearModelCatalogCache, hasActiveHarnessInteractionOwner, harnessToolCallFromEvent, HarnessInteractionError } from '../../src/channels/shared/harness-client.mjs';
 import { extractConnectionEvidence } from '../../src/channels/shared/connection-error.mjs';
-import { harnessPeer } from './harness-peer.mjs';
+import { harnessPeer, harnessRoot } from './harness-peer.mjs';
 import { sameWorkspacePath } from '../../src/channels/shared/default-workspace.mjs';
 
 const modernApis = new WeakMap();
@@ -464,8 +464,17 @@ class ModernHarnessApi {
     if (previous === undefined || cursor > previous) this.#sessionCursors.set(sessionId, cursor);
   }
 
-  #modelCatalog(signal) {
-    return this.#invoke('session', 'modelCatalog', {}, signal);
+  async #modelCatalog(signal) {
+    try {
+      return await this.#invoke('models', 'catalog', {}, signal);
+    } catch (error) {
+      // Older Hosts export the same catalog under the session namespace.
+      // Never retry cancellation, permission failures or provider errors.
+      if (signal?.aborted || error?.name !== 'TypertGatewayError' || error.endpoint !== 'models/catalog'
+        || !['invocation-unavailable', 'gateway/invocation-unavailable', 'endpoint-not-found', 'gateway/endpoint-not-found']
+          .includes(error.code)) throw error;
+      return this.#invoke('session', 'modelCatalog', {}, signal);
+    }
   }
 
   async #sessionPermissions(sessionId, signal) {
@@ -961,7 +970,7 @@ class ModernHarnessApi {
 
 /** Create one modern compatibility API per Cordis Host root. */
 export function modernHarnessApi(ctx, { deliveryService } = {}) {
-  const scope = ctx?.root ?? ctx;
+  const scope = harnessRoot(ctx);
   if (!scope || !['object', 'function'].includes(typeof scope)) {
     throw new TypeError('dsh-im requires a Cordis Host context');
   }

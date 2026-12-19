@@ -1,4 +1,5 @@
 import { modelView, updateLearning } from '../../../packages/chat-insights/learning-store.mjs';
+import { busyView, updateBusy, busySchedule } from '../../../packages/chat-insights/busy-overrides.mjs';
 import { exampleChoices, personaView, personaEvidence, updatePersona } from '../../../packages/chat-insights/persona.mjs';
 import { validateScope } from '../../../packages/chat-insights/metrics.mjs';
 import { htmlReport, markdownReport, toChatLab } from '../../../packages/chat-insights/report.mjs';
@@ -26,6 +27,15 @@ export async function routeInsights({request,response,url,body,insights,send,hea
     return true;
   }
   let match;
+  if ((match=/^persona\/([a-f0-9]{32})\/busy\/schedule$/.exec(route)) && ['GET','PUT'].includes(method)) {
+    send(200,busySchedule(insights.store,match[1],insights.integrations.replyControl.busy.read(),method==='PUT'?body:undefined));
+    return true;
+  }
+  if ((match=/^persona\/([a-f0-9]{32})\/busy$/.exec(route))) {
+    const defaults=insights.integrations.replyControl.busy.read();
+    if (method==='GET') { send(200,busyView(insights.store,match[1],defaults));return true; }
+    if (method==='PUT') { send(200,updateBusy(insights.store,match[1],body,defaults));return true; }
+  }
   if((match=/^persona\/([a-f0-9]{32})\/learning$/.exec(route))){
     if(method==='GET'){send(200,modelView(insights.store,match[1],url.searchParams.get('version')));return true;}
     if(method==='PUT'){send(200,updateLearning(insights.store,match[1],body));return true;}

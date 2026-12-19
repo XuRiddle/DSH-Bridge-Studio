@@ -1,4 +1,5 @@
 import { installGroupHistoryTools } from '../../src/channels/shared/group-history-access.mjs';
+import { harnessRoot } from './harness-peer.mjs';
 import { apply as applyDingtalk } from './channels/dingtalk/index.mjs';
 import { apply as applyDiscord } from './channels/discord/index.mjs';
 import { apply as applyOffice } from './channels/office/index.mjs';
@@ -261,7 +262,7 @@ export function createImHostPlugin(internals = {}) {
       try {
         startSessionSync(ctx, deliveryService, {
           logger,
-          inputScope: ctx.root ?? ctx,
+          inputScope: harnessRoot(ctx),
           config,
         });
         installDsBotQuestionSync(ctx, deliveryService, { logger });

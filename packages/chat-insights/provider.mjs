@@ -18,13 +18,37 @@ export function validateProvider(value={}){
   return out;
 }
 export function dshPatch(guardPath,config={}){
-  const disabled=['tool-plugin-manager','tool-working-directory','tool-bash','tool-pwsh','tool-jobs','tool-fs','tool-fs-search','tool-str-replace-editor','tool-skill','tool-subagent-control','tool-subagent-list-agents','tool-subagent','tool-subagent-fork','tool-workflow','tool-result-pruner','tool-todo','tool-goal','tool-web','mcp-resources','tool-ask-user'];
+  const disabled=['tool-plugin-manager','tool-working-directory','tool-bash','tool-pwsh','tool-jobs','tool-fs','tool-fs-search','tool-str-replace-editor','tool-skill','tool-agent-team','tool-subagent-control','tool-subagent-list-agents','tool-subagent','tool-subagent-fork','tool-workflow','tool-result-pruner','tool-todo','tool-goal','tool-web','mcp-resources','tool-ask-user'];
   return [...disabled.map(id=>({id,disabled:true})),{id:'skill-filesystem',config:{customSkillDirs:[],includeDefaultRoots:false}},
     // Reuse the user's existing DSH credentials, without copying them to Studio.
     {id:'credentials',disabled:false},{id:'authorization',disabled:false},{id:'deepseek-account',disabled:false},
     ...(config.dshProvider&&config.dshModel?[{id:'agent-default-model',config:{provider:config.dshProvider,model:config.dshModel,...(config.dshReasoningEffort?{reasoningEffort:config.dshReasoningEffort}:{})}}]:[]),
     {insert:[{id:'chat-insights-no-tools',name:guardPath}]}];
 }
+
+async function isFile(file) {
+  if (!file) return false;
+  try { return (await fs.stat(file)).isFile(); }
+  catch (error) {
+    if (error.code==='ENOENT'||error.code==='ENOTDIR') return false;
+    throw error;
+  }
+}
+
+export async function headlessCli({dshRoot,node}) {
+  const resources=path.join(dshRoot,'resources');
+  const exe=path.join(dshRoot,'DeepSeek Harness.exe'), archive=path.join(resources,'app.asar');
+  // Desktop 0.3's official dsh.cmd uses Electron's ASAR-aware Node loader.
+  // Spawn it directly: no shell, PATH lookup or user prompt in the argv.
+  if (await isFile(archive) && await isFile(exe) && await isFile(path.join(resources,'runtime/cli/bin/dsh.cmd'))) {
+    return {exe,args:['--expose-internals',path.join(archive,'dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')],
+      env:{ELECTRON_RUN_AS_NODE:'1'}};
+  }
+  const bin=path.join(resources,'app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js');
+  if (!await isFile(bin)) throw new Error('本机 DSH CLI 不存在，请先核对 DSH 安装目录和桌面运行组件。');
+  return {exe:await isFile(node)?node:process.execPath,args:[bin],env:{}};
+}
+
 export async function callModel(config,prompt,{signal,layout,workDir,onChild=()=>{},fetcher=fetch}={}){
   config=validateProvider(config);signal?.throwIfAborted();
   const timeout=AbortSignal.timeout(config.timeoutSeconds*1000),combined=signal?AbortSignal.any([signal,timeout]):timeout;
@@ -36,17 +60,14 @@ export async function callModel(config,prompt,{signal,layout,workDir,onChild=()=
     const text=await response.text();if(text.length>2000000)throw new Error('模型输出过大。');let value;try{value=JSON.parse(text);}catch{throw new Error('兼容 API 返回了非 JSON 响应。');}
     const content=value.choices?.[0]?.message?.content;if(typeof content!=='string'||!content.trim())throw new Error('模型未返回可用的文本结果。');return content;
   }
-  const bin=path.join(layout.dshRoot,'resources/app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js');
-  try{await fs.access(bin);}catch{throw new Error('本机 DSH CLI 不存在，请先在总控制台配置正确的 DSH 安装路径。');}
+  const cli=await headlessCli(layout);
   await fs.mkdir(workDir,{recursive:true});const patch=path.join(workDir,'analysis-only.patch.yml');
   await fs.writeFile(patch,JSON.stringify(dshPatch(fileURLToPath(new URL('./analysis-guard.mjs',import.meta.url)),config)),{mode:0o600});
-  let exe=layout.node;try{await fs.access(exe);}catch{exe=process.execPath;}
   return new Promise((resolve,reject)=>{
-    const child=spawn(exe,[bin,'--profile','headless','--patch',patch,'--json','-'],{cwd:workDir,windowsHide:true,stdio:['pipe','pipe','pipe'],env:{...process.env,DSH_TOOLS_MODE:'native'}});
-    onChild(child.pid);let output='',stderr='',exceeded=false;
-    child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');
+    const child=spawn(cli.exe,[...cli.args,'--profile','headless','--patch',patch,'--json','-'],{cwd:workDir,windowsHide:true,stdio:['pipe','pipe','ignore'],env:{...process.env,...cli.env,DSH_TOOLS_MODE:'native'}});
+    onChild(child.pid);let output='',exceeded=false;
+    child.stdout.setEncoding('utf8');
     child.stdout.on('data',s=>{output+=s;if(output.length>2000000){exceeded=true;child.kill();}});
-    child.stderr.on('data',s=>{stderr=(stderr+s).slice(-4000);});
     const abort=()=>child.kill();combined.addEventListener('abort',abort,{once:true});if(combined.aborted)abort();
     child.once('error',()=>{combined.removeEventListener('abort',abort);reject(new Error('DSH 分析进程无法启动。'));});
     child.once('close',code=>{combined.removeEventListener('abort',abort);onChild(null);

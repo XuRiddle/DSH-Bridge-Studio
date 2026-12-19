@@ -31,19 +31,25 @@ class ListenerAdapter:
         if gate:
             lock = threading.Lock()
             original = callback
-            def controlled(message, listener):
-                replay = message.get('_studio_replay', False)
-                parsed = self._db.parse_group_msg(message.get('content') or '')
-                own = self._db.is_self_sender(message, parsed.sender_id)
-                if not replay:
-                    gate.record(chat_id, message, 'self' if own else 'peer')
-                if own or not gate.valid():
-                    return
-                lease = gate.lease()
+            def controlled(message, listener, *, deferred=None):
+                lease = (*gate.lease()[:2], (chat_id, controlled))
                 with lock:
+                    if gate.callbacks.get(chat_id) is not controlled:
+                        return
+                    # The timer uses this same lock so a follow-up either joins
+                    # the pending batch or starts a new turn after its release.
+                    if deferred is None:
+                        parsed = self._db.parse_group_msg(message.get('content') or '')
+                        own = self._db.is_self_sender(message, parsed.sender_id)
+                        if not message.get('_studio_replay', False):
+                            gate.record(chat_id, message, 'self' if own else 'peer')
+                        if own or not gate.valid(lease):
+                            return
                     try:
                         gate.active_keys.add(chat_id)
                         with gate.operation(lease):
+                            if deferred is not None:
+                                return deferred()
                             return original(message, listener)
                     except Exception as error:
                         if not is_paused_error(error): raise
@@ -57,7 +63,10 @@ class ListenerAdapter:
     def detach(self, chat_id: str) -> None:
         """动态移除某会话的监听（Web 会话管理用）。"""
         gate = get_gate()
-        if gate: gate.callbacks.pop(chat_id, None)
+        if gate:
+            with gate.lock:
+                gate.callbacks.pop(chat_id, None)
+                gate.cancel_busy(chat_id)
         cb = self._callbacks.pop(chat_id, None)
         if cb is not None:
             self._lst.remove_listener(chat_id, cb)

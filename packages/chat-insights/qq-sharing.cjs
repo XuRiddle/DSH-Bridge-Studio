@@ -21,6 +21,7 @@ async function dispatchShare({gate,account,deliver}){
     const key=wx?task.peer:'private:'+task.peer;
     const check=()=>{
       gate.assert();
+      if(task.origin==='reaction' && gate.quietNow(key,account))throw Error('quiet');
       if((wx?!/^[a-zA-Z0-9_-]{1,160}$/.test(task.peer):(!/^[1-9]\d{4,15}$/.test(task.peer)||!Number.isSafeInteger(Number(task.peer))))||
           task.account===task.peer || task.epoch!==gate.state().epoch || Date.now()>=task.expires)throw Error('expired');
       const current=db.prepare(`SELECT p.published FROM persona_profiles p JOIN share_outbox o ON p.dataset=o.dataset
